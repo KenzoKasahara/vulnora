@@ -1,0 +1,7 @@
+{
+  "dataDir": "/data",
+  "port": 8765,
+  "dockerPath": "/usr/local/bin/docker",
+  "listenAddr": "0.0.0.0",
+  "dataVolume": "vulnora-data"
+}

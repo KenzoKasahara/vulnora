@@ -1,0 +1,32 @@
+// 画面のリンターとフォーマッター（Issue #98）。
+// ESLint で TypeScript を扱う typescript-eslint は TypeScript 7 に対応していないため、TypeScript 本体に依存しない Biome を使う。
+// npm run lint で確かめ（コンテナでのチェックでも動く）、npm run format で整形する。
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": false },
+  "files": {
+    "includes": ["src/**", "scripts/**", "vite.config.ts", "vitest.config.ts", "biome.jsonc"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    // いまのコードの書き方に近い幅にする（整形で書き換わる量が少ないため）。
+    "lineWidth": 140
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "security": {
+        // 利用者が取り込んだ内容（検出結果、文書、構成図）を HTML として差し込ませない（要件定義書 v4「CORS・CSRF対策」の CSP と合わせた多重の守り）。
+        "noDangerouslySetInnerHtml": "error",
+        "noDangerouslySetInnerHtmlWithChildren": "error"
+      }
+    }
+  },
+  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "off" } } }
+}

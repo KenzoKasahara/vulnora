@@ -1,0 +1,210 @@
+# 同梱の最小 Semgrep ルール。外部のルールセットは取得しない方針（設計時の決定）。
+# 対象は要件定義書 v3 でアップロードを許可した言語（Python、JavaScript、Go、Java、C/C++、C#）。
+rules:
+  # ---- Python ----
+  - id: python-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: eval / exec に値を渡している。外部入力が届くと任意コード実行になる。
+    metadata: { title: "eval / exec の使用", cwe: "CWE-95" }
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: python-subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: shell=True でコマンドを実行している。引数に外部入力が入るとコマンドインジェクションになる。
+    metadata: { title: "subprocess の shell=True", cwe: "CWE-78" }
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: python-os-system
+    languages: [python]
+    severity: WARNING
+    message: os.system はシェル経由で実行する。subprocess に引数を配列で渡す。
+    metadata: { title: "os.system の使用", cwe: "CWE-78" }
+    pattern: os.system(...)
+
+  - id: python-sql-string-format
+    languages: [python]
+    severity: ERROR
+    message: SQL を文字列の連結や埋め込みで組み立てている。プレースホルダを使う。
+    metadata: { title: "SQL の文字列組み立て", cwe: "CWE-89" }
+    pattern-either:
+      - pattern: $CUR.execute("..." % ...)
+      - pattern: $CUR.execute("..." + ...)
+      - pattern: $CUR.execute(f"...")
+      - pattern: $CUR.execute("...".format(...))
+
+  - id: python-pickle-load
+    languages: [python]
+    severity: WARNING
+    message: pickle で信頼できないデータを読み込むと任意コード実行になる。
+    metadata: { title: "pickle の読み込み", cwe: "CWE-502" }
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+
+  - id: python-yaml-unsafe-load
+    languages: [python]
+    severity: WARNING
+    message: yaml.load に SafeLoader を指定していない。yaml.safe_load を使う。
+    metadata: { title: "yaml.load の安全でない使用", cwe: "CWE-502" }
+    patterns:
+      - pattern: yaml.load(...)
+      - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+      - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+
+  - id: python-requests-verify-false
+    languages: [python]
+    severity: WARNING
+    message: TLS 証明書の検証を無効にしている。
+    metadata: { title: "証明書検証の無効化", cwe: "CWE-295" }
+    pattern: requests.$FUNC(..., verify=False, ...)
+
+  # ---- JavaScript / TypeScript ----
+  - id: js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: eval / new Function に値を渡している。外部入力が届くと任意コード実行になる。
+    metadata: { title: "eval の使用", cwe: "CWE-95" }
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: js-child-process-exec
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: child_process.exec はシェル経由で実行する。execFile に引数を配列で渡す。
+    metadata: { title: "child_process.exec の使用", cwe: "CWE-78" }
+    patterns:
+      - pattern-either:
+          - pattern: $CP.exec($CMD, ...)
+          - pattern: $CP.execSync($CMD, ...)
+      - pattern-not: $CP.exec("...", ...)
+      - pattern-not: $CP.execSync("...", ...)
+
+  - id: js-inner-html
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: innerHTML / outerHTML に値を代入している。外部入力が入ると XSS になる。
+    metadata: { title: "innerHTML への代入", cwe: "CWE-79" }
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $X
+          - pattern: $EL.outerHTML = $X
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+
+  - id: js-sql-string-concat
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: SQL を文字列の連結やテンプレートリテラルで組み立てている。プレースホルダを使う。
+    metadata: { title: "SQL の文字列組み立て", cwe: "CWE-89" }
+    pattern-either:
+      - pattern: $DB.query("..." + $X, ...)
+      - pattern: $DB.query(`...${$X}...`, ...)
+      - pattern: $DB.query("..." + $X)
+      - pattern: $DB.query(`...${$X}...`)
+
+  # ---- Go ----
+  - id: go-exec-shell
+    languages: [go]
+    severity: ERROR
+    message: シェル経由でコマンドを実行している。引数を配列で渡す。
+    metadata: { title: "シェル経由のコマンド実行", cwe: "CWE-78" }
+    pattern-either:
+      - pattern: exec.Command("sh", "-c", ...)
+      - pattern: exec.Command("bash", "-c", ...)
+      - pattern: exec.CommandContext($CTX, "sh", "-c", ...)
+      - pattern: exec.CommandContext($CTX, "bash", "-c", ...)
+
+  - id: go-tls-insecure-skip-verify
+    languages: [go]
+    severity: WARNING
+    message: TLS 証明書の検証を無効にしている。
+    metadata: { title: "証明書検証の無効化", cwe: "CWE-295" }
+    pattern: "tls.Config{..., InsecureSkipVerify: true, ...}"
+
+  - id: go-sql-sprintf
+    languages: [go]
+    severity: ERROR
+    message: SQL を fmt.Sprintf や文字列連結で組み立てている。プレースホルダを使う。
+    metadata: { title: "SQL の文字列組み立て", cwe: "CWE-89" }
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$QUERY(fmt.Sprintf(...), ...)
+          - pattern: $DB.$QUERY("..." + $X, ...)
+          - pattern: $DB.$QUERY($CTX, fmt.Sprintf(...), ...)
+          - pattern: $DB.$QUERY($CTX, "..." + $X, ...)
+      - metavariable-regex:
+          metavariable: $QUERY
+          regex: ^(Query|QueryRow|Exec|QueryContext|QueryRowContext|ExecContext)$
+
+  - id: go-weak-hash
+    languages: [go]
+    severity: INFO
+    message: MD5 / SHA-1 は衝突耐性がない。用途がセキュリティなら SHA-256 以上を使う。
+    metadata: { title: "弱いハッシュ関数", cwe: "CWE-328" }
+    pattern-either:
+      - pattern: md5.New()
+      - pattern: md5.Sum(...)
+      - pattern: sha1.New()
+      - pattern: sha1.Sum(...)
+
+  # ---- Java ----
+  - id: java-runtime-exec
+    languages: [java]
+    severity: WARNING
+    message: Runtime.exec に外部入力が入るとコマンドインジェクションになる。
+    metadata: { title: "Runtime.exec の使用", cwe: "CWE-78" }
+    pattern: Runtime.getRuntime().exec(...)
+
+  - id: java-sql-string-concat
+    languages: [java]
+    severity: ERROR
+    message: SQL を文字列連結で組み立てている。PreparedStatement とプレースホルダを使う。
+    metadata: { title: "SQL の文字列組み立て", cwe: "CWE-89" }
+    pattern-either:
+      - pattern: (java.sql.Statement $S).executeQuery("..." + $X)
+      - pattern: (java.sql.Statement $S).execute("..." + $X)
+      - pattern: (java.sql.Statement $S).executeUpdate("..." + $X)
+
+  - id: java-weak-hash
+    languages: [java]
+    severity: INFO
+    message: MD5 / SHA-1 は衝突耐性がない。用途がセキュリティなら SHA-256 以上を使う。
+    metadata: { title: "弱いハッシュ関数", cwe: "CWE-328" }
+    pattern-either:
+      - pattern: MessageDigest.getInstance("MD5")
+      - pattern: MessageDigest.getInstance("SHA1")
+      - pattern: MessageDigest.getInstance("SHA-1")
+
+  # ---- C / C++ ----
+  - id: c-unsafe-string-functions
+    languages: [c, cpp]
+    severity: WARNING
+    message: 長さを検査しない文字列関数を使っている。バッファオーバーフローの原因になる。
+    metadata: { title: "安全でない文字列関数", cwe: "CWE-120" }
+    pattern-either:
+      - pattern: gets(...)
+      - pattern: strcpy(...)
+      - pattern: strcat(...)
+      - pattern: sprintf(...)
+
+  - id: c-system
+    languages: [c, cpp]
+    severity: WARNING
+    message: system() はシェル経由で実行する。外部入力が入るとコマンドインジェクションになる。
+    metadata: { title: "system() の使用", cwe: "CWE-78" }
+    pattern: system(...)
+
+  # ---- C# ----
+  - id: csharp-sql-string-concat
+    languages: [csharp]
+    severity: ERROR
+    message: SQL を文字列連結で組み立てている。パラメータを使う。
+    metadata: { title: "SQL の文字列組み立て", cwe: "CWE-89" }
+    pattern-either:
+      - pattern: new SqlCommand("..." + $X, ...)
+      - pattern: new SqlCommand($"...", ...)

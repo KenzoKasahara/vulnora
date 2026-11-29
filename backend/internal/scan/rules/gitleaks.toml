@@ -1,0 +1,6 @@
+# Gitleaks の設定。--config で明示的に渡し、スキャン対象に置かれた .gitleaks.toml を読ませない。
+# ルールは Gitleaks 既定のものをそのまま使う。
+title = "vulnora"
+
+[extend]
+useDefault = true

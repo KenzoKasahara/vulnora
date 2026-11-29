@@ -1,0 +1,34 @@
+# golangci-lint v2 の設定。実行方法は backend/CLAUDE.md「コマンド」。
+version: "2"
+
+run:
+  go: "1.27"
+
+linters:
+  # standard（errcheck、govet、ineffassign、staticcheck、unused）に加えて、
+  # このアプリで起きやすい不具合を見るものだけを足す。
+  default: standard
+  enable:
+    - gosec          # 外部コマンドの実行、ファイル権限、パスの組み立て（要件定義書 v3「Security Requirements」）
+    - errorlint      # errors.Is / errors.As を使わないエラー比較
+    - bodyclose      # HTTP レスポンスの Body の閉じ忘れ
+    - noctx          # context を渡さない HTTP リクエストと外部コマンド
+    - sqlclosecheck  # sql.Rows の閉じ忘れ
+    - rowserrcheck   # rows.Err() の確認漏れ
+    - nolintlint     # nolint には対象の linter と理由を必ず書く
+  settings:
+    gosec:
+      excludes:
+        # G104（エラーの未処理）は errcheck と重複する。Close などの扱いは errcheck の除外（std-error-handling）にそろえる。
+        - G104
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    presets:
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

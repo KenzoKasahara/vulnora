@@ -1,0 +1,21 @@
+# 秘密情報
+.env
+.env.*
+!.env.example
+
+# Claude Code の個人用設定
+.claude/settings.local.json
+
+# フロントエンドの依存とビルド成果物（ビルド成果物は backend の embed 先に出力する）
+frontend/node_modules/
+backend/internal/web/dist/app/
+
+# バックエンドのビルド成果物
+backend/vulnora
+backend/vulnora.exe
+
+# リリースの配布物（docker build --target dist の出力）
+/dist/
+
+# 一時フォルダ
+tmp/

@@ -1,0 +1,46 @@
+# 依存ライブラリとアプリのイメージの週1回の脆弱性検査（#103）。
+# 開発用のリポジトリ（リポジトリ変数 VULNORA_PUBLIC_REPO が true でない）でだけ動く。直すのは開発用のリポジトリで、
+# 公開リポジトリでも動かすと同じ知らせが2通届くため（#291）。週1回と手動でだけ動かす。
+# 検査の中身は ci.yml の vuln ジョブと同じ。アクションはコミット SHA で固定し、Trivy はアプリの SCA と同じ digest
+# （backend/internal/scan/images.json）を使う。
+name: vuln
+
+on:
+  schedule:
+    # 毎週月曜 00:00 UTC（日本時間 9:00）。新しく公開された脆弱性を拾うため（要件定義書「依存ライブラリ管理」「コンテナイメージ」）。
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vuln
+  cancel-in-progress: false
+
+jobs:
+  vuln:
+    if: vars.VULNORA_PUBLIC_REPO != 'true'
+    # 修正版がある HIGH と CRITICAL があれば失敗させる。失敗すると、GitHub がリポジトリの持ち主にメールで知らせる。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Trivy のイメージを決める
+        run: echo "TRIVY_IMAGE=$(jq -r .trivy.ref backend/internal/scan/images.json)" >> "$GITHUB_ENV"
+      - name: 依存ライブラリ（go.sum、package-lock.json）を検査する
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+            fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --skip-dirs /src/spikes /src
+      - name: アプリのイメージをビルドする
+        run: |
+          docker build -f infra/Dockerfile -t vulnora:vuln .
+          docker save vulnora:vuln -o "$RUNNER_TEMP/vulnora.tar"
+      - name: アプリのイメージを検査する
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/vulnora.tar:/image.tar:ro" -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+            image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --input /image.tar

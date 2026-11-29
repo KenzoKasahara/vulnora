@@ -1,0 +1,3956 @@
+/*
+ * vulnora の画面のスタイル（Issue #108 で作り直し）。
+ *
+ * 方針:
+ * - 作業の面は落ち着いた色にし、優先度（P0〜P3）と状態の色だけを強く出す。どの画面でも同じ色が同じ意味になる。
+ * - 色だけに頼らない。優先度と状態は、必ず文字（P0、完了など）と一緒に出す。
+ * - 外部のフォントや画像は読まない（外部通信をしない。CSP は style-src 'self'、img-src 'self' data:）。
+ * - ライトとダークの両方を、OS の設定（prefers-color-scheme）に合わせて切り替える。
+ * - 動きは小さく、prefers-reduced-motion では止める。
+ */
+
+:root {
+  /* 面と文字 */
+  --bg: #f3f4f9;
+  --surface: #ffffff;
+  --surface-2: #f7f8fc;
+  --surface-3: #eceef6;
+  --text: #0f1222;
+  --text-2: #363b52;
+  --muted: #5a6078;
+  --border: #e1e4ee;
+  --border-strong: #c9cedd;
+
+  /* アクセント（ロゴと同じ紫から水色） */
+  --accent: #5546e8;
+  --accent-2: #0891b2;
+  --accent-soft: #eeecff;
+  --accent-text: #ffffff;
+  --grad: linear-gradient(135deg, #6a5cff 0%, #3c7bf0 55%, #14b8d4 100%);
+
+  /* 意味の色。-ink は薄い背景の上に置く文字の色、-soft は薄い背景 */
+  --danger: #c8283a;
+  --danger-soft: #fdedef;
+  --warn: #a35a00;
+  --warn-ink: #7a4300;
+  --warn-soft: #fff4e2;
+  --ok: #157a43;
+  --ok-soft: #e5f5ec;
+  --info-soft: #e8f1ff;
+
+  /* 優先度。白い文字を載せても読める濃さにする */
+  --p0: #d0283b;
+  --p1: #c2490c;
+  --p2: #a16207;
+  --p3: #5b6378;
+  --prio-text: #ffffff;
+
+  --selected: #efedff;
+  --row-hover: #f5f6fb;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 10px 28px -14px rgb(16 24 40 / 0.18);
+  --shadow-lg: 0 2px 4px rgb(16 24 40 / 0.04), 0 24px 48px -20px rgb(40 30 140 / 0.28);
+  --ring: 0 0 0 3px rgb(85 70 232 / 0.25);
+  --glow-1: rgb(106 92 255 / 0.14);
+  --glow-2: rgb(20 184 212 / 0.12);
+  --grid-line: rgb(15 18 34 / 0.045);
+  --header-bg: rgb(255 255 255 / 0.78);
+  --header-h: 64px;
+
+  --font-sans:
+    "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Yu Gothic UI", Meiryo, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  color-scheme: light dark;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0c15;
+    --surface: #121522;
+    --surface-2: #171b2b;
+    --surface-3: #1f2438;
+    --text: #e9ebf5;
+    --text-2: #c4c8da;
+    --muted: #979eb8;
+    --border: #252a40;
+    --border-strong: #353b56;
+
+    --accent: #9b92ff;
+    --accent-2: #3ad3ee;
+    --accent-soft: #221f45;
+    --accent-text: #0a0c15;
+
+    --danger: #ff6b7a;
+    --danger-soft: #2d1520;
+    --warn: #f1b04c;
+    --warn-ink: #f6c47a;
+    --warn-soft: #2b2112;
+    --ok: #5fd08f;
+    --ok-soft: #12291d;
+    --info-soft: #152238;
+
+    --p0: #ff5d6e;
+    --p1: #ff8c42;
+    --p2: #f0c24b;
+    --p3: #a3abc2;
+    --prio-text: #0a0c15;
+
+    --selected: #1e1c3d;
+    --row-hover: #181c2c;
+
+    --shadow-sm: 0 1px 0 rgb(255 255 255 / 0.03) inset;
+    --shadow: 0 1px 0 rgb(255 255 255 / 0.035) inset, 0 12px 32px -16px rgb(0 0 0 / 0.7);
+    --shadow-lg: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 28px 60px -24px rgb(0 0 0 / 0.85);
+    --ring: 0 0 0 3px rgb(155 146 255 / 0.35);
+    --glow-1: rgb(106 92 255 / 0.22);
+    --glow-2: rgb(20 184 212 / 0.14);
+    --grid-line: rgb(255 255 255 / 0.035);
+    --header-bg: rgb(10 12 21 / 0.72);
+  }
+}
+
+/* ---------- 基本 ---------- */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  background:
+    radial-gradient(1100px 420px at 8% -8%, var(--glow-1), transparent 62%),
+    radial-gradient(900px 380px at 96% -14%, var(--glow-2), transparent 60%), var(--bg);
+  background-repeat: no-repeat;
+}
+
+/* 上部だけに薄い方眼を敷く（飾り）。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 520px;
+  pointer-events: none;
+  z-index: -1;
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+code {
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+  padding: 0.08em 0.38em;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+pre code {
+  padding: 0;
+  background: none;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-feature-settings: "palt";
+  color: var(--text);
+}
+
+h1 {
+  font-size: clamp(1.7rem, 1.15rem + 1.6vw, 2.4rem);
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0.15rem 0 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  margin: 2rem 0 0.75rem;
+}
+
+h3 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  margin: 1.4rem 0 0.5rem;
+}
+
+p {
+  margin: 0.5rem 0;
+}
+
+.icon {
+  flex: none;
+  vertical-align: -0.2em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- ヘッダー ---------- */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--header-bg);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  backdrop-filter: saturate(1.6) blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-header-inner {
+  max-width: 1320px;
+  height: var(--header-h);
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.brand .logo {
+  flex: none;
+  filter: drop-shadow(0 4px 10px rgb(85 70 232 / 0.35));
+  transition: transform 0.3s ease;
+}
+
+.brand:hover .logo {
+  transform: rotate(-6deg) scale(1.05);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-name {
+  font-weight: 800;
+  font-size: 1.12rem;
+  letter-spacing: -0.02em;
+}
+
+.tagline {
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+
+.header-nav {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  min-width: 0;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  color: var(--text-2);
+  text-decoration: none;
+  font-weight: 600;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.nav-link:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.nav-link[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 0.5rem;
+  padding: 0.2rem 0.55rem 0.2rem 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--grad);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.8rem;
+  flex: none;
+}
+
+.user-name {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+
+.role-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.role-tag.role-admin {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (max-width: 860px) {
+  .tagline,
+  .user-name {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-header-inner {
+    padding: 0 1rem;
+    gap: 0.5rem;
+  }
+  .nav-link,
+  .icon-button {
+    padding: 0.4rem 0.55rem;
+    font-size: 0;
+    gap: 0;
+  }
+  .nav-link .icon,
+  .icon-button .icon {
+    width: 18px;
+    height: 18px;
+  }
+  .user-chip {
+    display: none;
+  }
+}
+
+/* ---------- 本体 ---------- */
+
+.app-main {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 1.75rem 1.5rem 5rem;
+}
+
+@media (max-width: 640px) {
+  .app-main {
+    padding: 1.25rem 1rem 4rem;
+  }
+}
+
+/* ログイン前は、カードを画面の中ほどに置く。 */
+.app-main.is-gate {
+  min-height: calc(100vh - var(--header-h));
+  display: grid;
+  place-items: center;
+  align-content: center;
+}
+
+.breadcrumb {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.breadcrumb a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--grad);
+}
+
+.lead {
+  color: var(--text-2);
+  margin: 0.25rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+
+.page-head > div:first-child {
+  min-width: 0;
+}
+
+.page-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0;
+  line-height: 1.1;
+}
+
+.page-stat-num {
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.page-stat-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.report-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ---------- パネル ---------- */
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem 1.4rem;
+  margin-top: 1.25rem;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+.panel + .panel {
+  margin-top: 1rem;
+}
+
+.panel > h2:first-child,
+.panel > :first-child > h2:first-child {
+  margin-top: 0;
+}
+
+.panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.panel :where(h2) .icon {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* アイコンの無い見出しには、短いアクセントの線を付けて、パネルの始まりをわかりやすくする。 */
+.panel h2:not(:has(.icon))::before {
+  content: "";
+  width: 4px;
+  height: 1.05em;
+  border-radius: 4px;
+  background: var(--grad);
+  flex: none;
+}
+
+.panel h3 {
+  color: var(--text-2);
+}
+
+/* パネルの中のパネル（設定のアカウントなど）は、枠を重ねず区切り線にする。 */
+.panel .panel {
+  margin-top: 1.5rem;
+  padding: 1.25rem 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.panel.danger-zone {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+  background: linear-gradient(180deg, var(--danger-soft), var(--surface) 70%);
+}
+
+@media (max-width: 640px) {
+  .panel {
+    padding: 1rem 1rem 1.1rem;
+    border-radius: var(--radius);
+  }
+}
+
+/* ---------- ボタンと入力 ---------- */
+
+button,
+.button-link {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  box-shadow: var(--shadow-sm);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease,
+    color 0.15s ease;
+}
+
+button:hover:not(:disabled),
+.button-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+button.primary {
+  background: var(--grad);
+  color: #fff;
+  border-color: transparent;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.25) inset,
+    0 6px 18px -8px rgb(85 70 232 / 0.7);
+}
+
+button.primary:hover:not(:disabled) {
+  color: #fff;
+  border-color: transparent;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.25) inset,
+    0 10px 24px -8px rgb(85 70 232 / 0.85);
+  filter: brightness(1.06);
+}
+
+button.large {
+  font-size: 1.05rem;
+  padding: 0.75rem 2rem;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+button.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: var(--surface);
+}
+
+button.danger:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+button.link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+button.link:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--text);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+  box-shadow: none;
+}
+
+input[type="file"] {
+  padding: 0.4rem;
+  max-width: 100%;
+  background: var(--surface-2);
+}
+
+input[type="file"]::file-selector-button {
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-right: 0.75rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+textarea {
+  width: 100%;
+  line-height: 1.55;
+}
+
+progress {
+  appearance: none;
+  height: 8px;
+  border: none;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+  accent-color: var(--accent);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--surface-3);
+}
+
+progress::-webkit-progress-value {
+  background: var(--grad);
+}
+
+progress::-moz-progress-bar {
+  background: var(--grad);
+}
+
+details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+details > summary:hover {
+  color: var(--accent);
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.inline-form input {
+  flex: 0 1 24rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.row.callout {
+  align-items: center;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.row.callout .muted {
+  flex: 1 1 24rem;
+}
+
+.settings-form {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 44rem;
+}
+
+.settings-form label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.settings-form label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
+/* 入力欄をまとめて無効にするための fieldset。枠と余白を消して、中の並びはそのままにする。 */
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+/* ---------- 通知 ---------- */
+
+.error,
+.warn-box,
+.note {
+  position: relative;
+  border-radius: var(--radius);
+  padding: 0.7rem 0.95rem 0.7rem 1.1rem;
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
+  border: 1px solid transparent;
+}
+
+.error::before,
+.warn-box::before,
+.note::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55rem;
+  bottom: 0.55rem;
+  width: 3px;
+  border-radius: 3px;
+}
+
+.error {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+}
+
+.error::before {
+  background: var(--danger);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.warn-box {
+  color: var(--warn-ink);
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
+}
+
+.warn-box::before {
+  background: var(--warn);
+}
+
+.note {
+  color: var(--text-2);
+  background: var(--info-soft);
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.note::before {
+  background: var(--accent);
+}
+
+.notes {
+  margin: 0.25rem 0 1rem;
+}
+
+.notes > .muted.small {
+  margin: 0.35rem 0;
+}
+
+/* ---------- バッジ ---------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.pill .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.pill-warn {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+
+.tag {
+  font-size: 0.78rem;
+  padding: 0.1em 0.45em;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 状態（スキャン、ツール）。点と文字で示す。 */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.1rem 0.55rem 0.1rem 0.45rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  line-height: 1.5;
+}
+
+.status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-succeeded {
+  color: var(--ok);
+}
+.status-partial {
+  color: var(--warn);
+}
+.status-failed {
+  color: var(--danger);
+}
+.status-queued,
+.status-running {
+  color: var(--accent);
+}
+
+.status-running::before {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 currentColor;
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 0 4px transparent;
+    opacity: 0.5;
+  }
+}
+
+/* 優先度。どの画面でも同じ色にする */
+.prio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.76rem;
+  letter-spacing: 0.02em;
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  color: var(--prio-text);
+  white-space: nowrap;
+}
+
+.prio-0 {
+  background: var(--p0);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--p0) 18%, transparent);
+}
+.prio-1 {
+  background: var(--p1);
+}
+.prio-2 {
+  background: var(--p2);
+}
+.prio-3 {
+  background: var(--p3);
+}
+
+.sev {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.sev::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--p3);
+  flex: none;
+}
+
+.sev-critical::before {
+  background: var(--p0);
+}
+.sev-high::before {
+  background: var(--p1);
+}
+.sev-medium::before {
+  background: var(--p2);
+}
+
+.sev-critical,
+.sev-high {
+  font-weight: 700;
+}
+
+.new-badge,
+.kev-badge,
+.epss-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.35rem;
+  padding: 0 0.4rem;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+}
+
+.new-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.kev-badge {
+  background: var(--p0);
+  color: var(--prio-text);
+}
+
+.epss-badge {
+  border: 1px solid var(--p1);
+  color: var(--p1);
+}
+
+/* ---------- 優先度の内訳 ---------- */
+
+.prio-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.prio-bar.large {
+  height: 12px;
+}
+
+.prio-bar rect {
+  stroke: var(--surface);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.prio-bar .prio-bar-track {
+  fill: var(--surface-3);
+  stroke: none;
+}
+
+.prio-fill-0 {
+  fill: var(--p0);
+}
+.prio-fill-1 {
+  fill: var(--p1);
+}
+.prio-fill-2 {
+  fill: var(--p2);
+}
+.prio-fill-3 {
+  fill: var(--p3);
+}
+
+.prio-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0.5rem 0 1rem;
+}
+
+@media (max-width: 760px) {
+  .prio-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.prio-tile {
+  --tile: var(--p3);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.95rem 1rem 0.85rem;
+  text-align: left;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tile) 7%, var(--surface)), var(--surface) 55%);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.prio-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--tile);
+}
+
+.tile-0 {
+  --tile: var(--p0);
+}
+.tile-1 {
+  --tile: var(--p1);
+}
+.tile-2 {
+  --tile: var(--p2);
+}
+.tile-3 {
+  --tile: var(--p3);
+}
+
+.tile-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.tile-hint {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-count {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.prio-tile.is-zero .tile-count {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+button.prio-tile:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--tile);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.prio-tile.is-selected {
+  border-color: var(--tile);
+  box-shadow:
+    0 0 0 2px var(--tile),
+    var(--shadow);
+  background: color-mix(in srgb, var(--tile) 7%, var(--surface));
+}
+
+/* ---------- プロジェクト一覧 ---------- */
+
+.create-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.6rem 0.6rem 0.9rem;
+  margin-bottom: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.create-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+}
+
+.create-name {
+  flex: 1 1 16rem;
+  min-width: 0;
+  border-color: transparent;
+  background: var(--surface-2);
+}
+
+.create-date-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-left: 0.25rem;
+}
+
+.project-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+
+.project-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  height: 100%;
+  padding: 1.15rem 1.25rem 1.1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.project-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  box-shadow: var(--shadow-lg);
+}
+
+.project-card.is-overdue {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+}
+
+.project-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.project-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--grad);
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.1rem;
+  box-shadow: 0 6px 16px -8px rgb(85 70 232 / 0.8);
+}
+
+.project-name {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.project-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+
+.project-meta .icon {
+  margin-right: 0.3rem;
+  color: var(--muted);
+}
+
+.project-open {
+  position: absolute;
+  right: 1.1rem;
+  bottom: 1rem;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.project-card:hover .project-open,
+.project-card:focus-visible .project-open {
+  opacity: 1;
+  transform: none;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 3rem 1rem;
+  text-align: center;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.empty p {
+  margin: 0;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-bottom: 0.5rem;
+}
+
+.empty-icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---------- プロジェクト詳細 ---------- */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: 1.5rem;
+  padding: 1.5rem 1.75rem;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(640px 240px at 0% 0%, var(--glow-1), transparent 70%),
+    radial-gradient(420px 220px at 100% 100%, var(--glow-2), transparent 70%), var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.25rem;
+  }
+}
+
+.hero-main {
+  min-width: 0;
+}
+
+.hero-main .inline-form {
+  margin: 0.75rem 0 0;
+}
+
+.engine-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.engine-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.22rem 0.75rem 0.22rem 0.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.engine-cat {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.engine-wrap {
+  position: relative;
+}
+
+.engine-list li.is-open {
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+.engine-help {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  margin-left: -0.1rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.engine-help:hover,
+.engine-help[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.engine-help:focus-visible,
+.engine-popover-close:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.engine-popover {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 20;
+  width: min(34rem, 100%);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--text-2);
+  overflow: hidden;
+}
+
+.engine-popover-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.engine-popover-close {
+  margin-left: auto;
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.engine-popover-close:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.engine-popover-body {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+}
+
+.engine-popover-body > div {
+  padding-left: 0.7rem;
+  border-left: 3px solid var(--border-strong);
+}
+
+.engine-popover-body > .is-step {
+  border-left-color: var(--accent);
+}
+
+.engine-popover-body > .is-caution {
+  padding: 0.45rem 0.6rem 0.45rem 0.7rem;
+  border-left-color: var(--warn);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--warn-soft);
+}
+
+.engine-term {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.engine-desc {
+  margin: 0.1rem 0 0;
+}
+
+.is-step > .engine-term {
+  color: var(--accent);
+}
+
+.is-caution > .engine-term,
+.is-caution > .engine-desc {
+  color: var(--warn-ink);
+}
+
+.engine-popover-foot {
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.hero-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.latest-scan {
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.latest-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.latest-total {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0.6rem;
+}
+
+.latest-num {
+  font-size: 2.4rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.latest-link {
+  margin-top: 0.85rem;
+  width: 100%;
+}
+
+.scan-button {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.scan-radar {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.9);
+  position: relative;
+}
+
+.scan-radar::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* スキャン中は、ボタンの上を光が流れる。 */
+.scan-button.is-scanning::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.35) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: sweep 1.8s ease-in-out infinite;
+}
+
+.scan-button.is-scanning .scan-radar {
+  animation: spin 1.2s linear infinite;
+  border-right-color: transparent;
+}
+
+.scan-button.is-scanning .scan-radar::after {
+  display: none;
+}
+
+@keyframes sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hero-hint {
+  margin: 0;
+  text-align: center;
+}
+
+/* スキャン履歴 */
+.scan-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.scan-item {
+  --rail: var(--border-strong);
+  position: relative;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem 0.9rem 1.2rem;
+  overflow: hidden;
+}
+
+.scan-item::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--rail);
+}
+
+.scan-item.scan-succeeded {
+  --rail: var(--ok);
+}
+.scan-item.scan-partial {
+  --rail: var(--warn);
+}
+.scan-item.scan-failed {
+  --rail: var(--danger);
+}
+.scan-item.scan-queued,
+.scan-item.scan-running {
+  --rail: var(--accent);
+}
+
+.show-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+
+.scan-head {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.scan-id {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.scan-head .button-link {
+  margin-left: auto;
+  font-size: 0.85rem;
+  padding: 0.4rem 0.8rem;
+}
+
+.scan-item > .row,
+.scan-item > p {
+  margin-top: 0.75rem;
+}
+
+.scan-dist {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.task-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.task-cat {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.05rem 0.4rem;
+  border-radius: 5px;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.task-tool {
+  font-weight: 600;
+}
+
+.task .status {
+  margin-left: auto;
+}
+
+.task-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.task-error {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.task-failed {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+
+/* ---------- 表 ---------- */
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-size: 0.9rem;
+}
+
+.table-wrap > .table {
+  border: none;
+  border-radius: 0;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table th {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  transition: background 0.12s ease;
+}
+
+.table tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.actions-cell button {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+/* ---------- アップロード ---------- */
+
+.upload-box {
+  background: var(--surface-2);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  margin-bottom: 1rem;
+}
+
+.upload-box progress {
+  width: 100%;
+}
+
+.upload-box .check,
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+
+/* システム構成図（Issue #37） */
+.diagram {
+  margin-bottom: 0.75rem;
+}
+
+.diagram-view {
+  /* 図は明るい配色で描くので、ダークモードでも背景は白にする。 */
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+
+.diagram-view img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.diagram-text,
+.document-text,
+.prompt-view,
+.preview-text,
+.auth-card pre,
+.token-issued pre {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  color: var(--text-2);
+}
+
+.diagram-text {
+  overflow-x: auto;
+  max-height: 24rem;
+}
+
+.diagram-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0;
+}
+
+.upload-box .diagram-actions .check {
+  margin-top: 0;
+}
+
+.diagram-candidates {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+
+.diagram-candidates li {
+  border-top: 1px solid var(--border);
+  padding: 0.4rem 0;
+}
+
+/* 文書（Issue #60）。本文はテキストのまま表示し、長い行は折り返す。 */
+.document {
+  margin: 0.75rem 0;
+}
+
+.document-text {
+  max-height: 32rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 検出結果 ---------- */
+
+.filters {
+  display: flex;
+  gap: 0.6rem 1.1rem;
+  align-items: center;
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.filters label {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.filter-label {
+  margin-right: 0.15rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.filters button.filter-chip {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.82rem;
+  border-radius: 999px;
+  box-shadow: none;
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text-2);
+}
+
+.filters button.filter-chip[aria-pressed="true"],
+.filters button.filter-chip[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.filter-count {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.filters button.clear-filters {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.82rem;
+}
+
+.filter-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-count strong {
+  font-size: 1.15rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  margin-right: 0.15rem;
+}
+
+.legend {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  border-radius: var(--radius);
+  border: 1px dashed var(--border-strong);
+}
+
+.legend ul {
+  margin: 0.5rem 0 0.25rem;
+  padding-left: 1.2rem;
+}
+
+.legend li {
+  margin: 0.2rem 0;
+}
+
+.findings-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 1000px) {
+  .findings-layout:has(.detail) {
+    grid-template-columns: minmax(0, 1fr) 26rem;
+  }
+}
+
+.findings tbody tr {
+  cursor: pointer;
+}
+
+.findings tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.findings tr.selected,
+.findings tr.selected:hover {
+  background: var(--selected);
+}
+
+/* 行の左端に優先度の色の帯を付け、表を眺めただけで重さがわかるようにする。 */
+.findings tbody tr > td:first-child {
+  box-shadow: inset 4px 0 0 var(--row-prio, transparent);
+  padding-left: 1rem;
+}
+
+.findings tr.prio-row-0 {
+  --row-prio: var(--p0);
+}
+.findings tr.prio-row-1 {
+  --row-prio: var(--p1);
+}
+.findings tr.prio-row-2 {
+  --row-prio: var(--p2);
+}
+.findings tr.prio-row-3 {
+  --row-prio: var(--p3);
+}
+
+.findings tr.selected > td:first-child {
+  box-shadow: inset 6px 0 0 var(--row-prio, var(--accent));
+}
+
+.title-cell {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  min-width: 14rem;
+}
+
+.path-cell {
+  min-width: 11rem;
+  max-width: 22rem;
+}
+
+.path-cell code {
+  background: none;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.detail {
+  --detail-prio: var(--accent);
+  position: sticky;
+  top: calc(var(--header-h) + 1rem);
+  max-height: calc(100vh - var(--header-h) - 2rem);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--detail-prio);
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.25rem 1.25rem;
+  box-shadow: var(--shadow-lg);
+  overscroll-behavior: contain;
+}
+
+.detail.detail-p0 {
+  --detail-prio: var(--p0);
+}
+.detail.detail-p1 {
+  --detail-prio: var(--p1);
+}
+.detail.detail-p2 {
+  --detail-prio: var(--p2);
+}
+.detail.detail-p3 {
+  --detail-prio: var(--p3);
+}
+
+.detail h2 {
+  margin: 0.65rem 0 0.35rem;
+  font-size: 1.12rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.detail-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.detail-sub .kev-badge {
+  margin: 0;
+}
+
+.detail dl {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0.45rem 0.75rem;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.detail dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail .message {
+  white-space: pre-wrap;
+}
+
+.pager {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.missing {
+  margin-top: 1.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.missing .table {
+  margin-top: 0.5rem;
+}
+
+/* ---------- ログイン、最初のアカウントの作成（Issue #79） ---------- */
+
+.auth-card {
+  width: min(100%, 30rem);
+  margin: 2rem auto;
+  padding: 2rem 2rem 1.5rem;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(420px 180px at 0% 0%, var(--glow-1), transparent 70%),
+    radial-gradient(360px 180px at 100% 0%, var(--glow-2), transparent 70%), var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-card h1 {
+  font-size: 1.6rem;
+  margin-top: 0.75rem;
+}
+
+.auth-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.auth-card input {
+  width: 100%;
+}
+
+.auth-card .settings-form {
+  margin-top: 1rem;
+}
+
+.auth-card .settings-form button.primary {
+  width: 100%;
+  padding: 0.7rem 1rem;
+}
+
+.auth-card .row {
+  display: block;
+}
+
+.auth-card > p.muted.small {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.token-issued {
+  max-width: 44rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 0.5rem 1rem 1rem;
+  margin: 1rem 0;
+}
+
+.auth-card pre,
+.token-issued pre {
+  overflow-x: auto;
+  background: var(--surface);
+}
+
+/* ---------- AI 解析（Issue #5） ---------- */
+
+.ai-batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.5rem;
+  padding: 0 0.25rem;
+  font-size: 0.86rem;
+  color: var(--text-2);
+}
+
+.ai-batch label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.ai-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ai-status.ai-succeeded {
+  color: var(--ok);
+}
+
+.ai-status.ai-failed {
+  color: var(--warn);
+}
+
+.suggested {
+  color: var(--accent);
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.ai-panel,
+.track-panel {
+  margin-top: 1.1rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.ai-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-head h3,
+.track-panel h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.92rem;
+}
+
+.ai-head h3 {
+  margin: 0;
+}
+
+.ai-head-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ai-note {
+  border-left: 3px solid var(--warn);
+  padding-left: 0.6rem;
+  color: var(--muted);
+}
+
+.evidence {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.prompt-editor {
+  max-width: none;
+}
+
+.prompt-editor textarea {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  padding: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.prompt-versions {
+  list-style: none;
+  padding: 0;
+}
+
+.prompt-versions li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.prompt-view {
+  flex-basis: 100%;
+  white-space: pre-wrap;
+}
+
+/* ---------- 対応状況（Issue #15） ---------- */
+
+.track-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.track-status {
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 0.08rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+}
+
+.track-status.ts-in_progress {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.track-status.ts-fixed {
+  color: var(--ok);
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.track-status.ts-accepted,
+.track-status.ts-false_positive {
+  color: var(--text-2);
+  border-style: dashed;
+}
+
+.track-flag {
+  font-size: 0.74rem;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.track-flag.overdue {
+  color: var(--danger);
+}
+
+.track-flag.redetected {
+  color: var(--warn);
+}
+
+.track-form {
+  display: grid;
+  gap: 0.7rem;
+  font-size: 0.9rem;
+}
+
+.track-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.track-form textarea,
+.track-form input[type="text"] {
+  width: 100%;
+}
+
+.track-history {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.track-history ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.track-history li {
+  margin-bottom: 0.3rem;
+}
+
+.event-reason {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.intel-status,
+.account-info {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.intel-status dt,
+.account-info dt {
+  font-weight: 600;
+}
+
+.intel-status dd,
+.account-info dd {
+  margin: 0;
+}
+
+/* 文書の説明（Issue #234） */
+.document-lead {
+  margin: 0.25rem 0 0.4rem;
+}
+
+/* 説明の箇条書き（Issue #234、#236）。長い説明は、要点の1行とこの箇条書きにする */
+.desc-list {
+  margin: 0.25rem 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.desc-list > li {
+  margin: 0.2rem 0;
+}
+
+/* 注意の要点の1行。続く箇条書きとの間を詰める（Issue #238） */
+.desc-warn-lead {
+  margin: 0.5rem 0 0.25rem;
+}
+
+/* 入力の目安（Issue #236） */
+.desc-guide {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: 4px;
+}
+
+.desc-guide > p {
+  margin: 0.25rem 0;
+}
+
+/* ---------- ロール（Issue #80） ---------- */
+
+.user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ---------- 多要素認証（Issue #81） ---------- */
+
+.totp-setup {
+  max-width: 44rem;
+}
+
+/* QR コードは、暗い配色でも読み取れるよう、白い余白を付ける。 */
+.totp-qr {
+  display: block;
+  width: 220px;
+  height: 220px;
+  padding: 12px;
+  background: #fff;
+  border-radius: var(--radius);
+  image-rendering: pixelated;
+}
+
+/* ---------- 外部 AI に送る前の確認（Issue #101） ---------- */
+
+.external-preview {
+  margin: 0.75rem 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+}
+
+.external-preview h4,
+.external-preview h5 {
+  margin: 0.25rem 0;
+}
+
+.preview-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24rem;
+  overflow: auto;
+  background: var(--surface);
+}
+
+/* ---------- 動きを減らす設定 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .status-running::before,
+  .scan-button.is-scanning::after,
+  .scan-button.is-scanning .scan-radar {
+    animation: none;
+  }
+
+  .brand .logo,
+  .project-card,
+  .project-open,
+  button,
+  .button-link {
+    transition: none;
+  }
+
+  .project-card:hover,
+  button.prio-tile:hover:not(:disabled),
+  .brand:hover .logo {
+    transform: none;
+  }
+}
+
+.danger-zone :where(h2) .icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* ---------- 日付（Issue #108） ---------- */
+
+.when {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.45rem;
+  white-space: nowrap;
+}
+
+.when-rel {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.when-abs {
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.target {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.target time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.target-left {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.target-soon .target-left {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+
+.target-overdue .target-left {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 1rem 0 0.25rem;
+}
+
+.facts > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.facts dt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-top: 1px dashed var(--border);
+}
+
+.meta-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.project-card .project-meta {
+  gap: 0;
+  margin-top: 0.25rem;
+  padding-right: 2.25rem;
+}
+
+.meta-row .target,
+.meta-row .when {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.open-counts {
+  display: inline-flex;
+  gap: 0.35rem;
+  text-decoration: none;
+}
+
+.open-counts:hover .prio {
+  filter: brightness(1.08);
+}
+
+.facts .target-form {
+  margin: 0;
+}
+
+/* プロジェクト名と「名前を変更」（Issue #204） */
+.name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.name-row h1 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.hero-main .name-form {
+  margin: 0.15rem 0 0.4rem;
+}
+
+.name-input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 32rem;
+  font-size: 1.1rem;
+}
+
+.latest-when {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+}
+
+/* 説明の折りたたみ（目標日とは、など） */
+.hint {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+
+.hint > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  list-style: none;
+}
+
+.hint > summary::-webkit-details-marker {
+  display: none;
+}
+
+.hint > summary::before {
+  content: "?";
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.hint[open] > summary {
+  margin-bottom: 0.4rem;
+}
+
+.hint > p {
+  max-width: 48rem;
+  margin: 0.3rem 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--accent-soft);
+}
+
+.create-bar + .hint {
+  margin-top: -0.75rem;
+}
+
+/* ---------- 目次（Issue #108。設定とプロジェクト詳細） ---------- */
+
+.toc-layout {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.toc-body {
+  min-width: 0;
+}
+
+/* 設定の画面は、選んだ項目だけを出す（Issue #230）。どの項目も、先頭の囲みを上に詰める。 */
+.settings-pane > .panel:first-child {
+  margin-top: 0;
+}
+
+.toc-body > .toc-anchor:first-child > .panel:first-child {
+  margin-top: 0;
+}
+
+.toc-body > .panel:first-child {
+  margin-top: 0;
+}
+
+.project-layout {
+  margin-top: 1.25rem;
+}
+
+.toc-anchor h2 {
+  scroll-margin-top: calc(var(--header-h) + 1.25rem);
+}
+
+.toc-anchor h2:focus {
+  outline: none;
+}
+
+.toc {
+  position: sticky;
+  top: calc(var(--header-h) + 1rem);
+  max-height: calc(100vh - var(--header-h) - 2rem);
+  overflow-y: auto;
+  padding: 0.9rem 0.6rem 0.9rem 0.9rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.toc-title {
+  margin: 0 0 0.4rem 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+
+.toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.toc ol.toc-subs {
+  margin: 0.1rem 0 0.3rem 0.7rem;
+  border-left: 1px solid var(--border);
+}
+
+.toc button.toc-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.35rem 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-2);
+  position: relative;
+}
+
+.toc button.toc-link:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.toc button.toc-link.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.toc button.toc-link.is-active::before {
+  content: "";
+  position: absolute;
+  left: -0.9rem;
+  top: 0.45rem;
+  bottom: 0.45rem;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--grad);
+}
+
+.settings-nav-note {
+  margin: 0.75rem 0.35rem 0;
+}
+
+.toc button.toc-sub {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 0.22rem 0.6rem;
+}
+
+@media (max-width: 960px) {
+  .toc-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  /* 狭い画面では、目次をヘッダーの下に横並びで固定する。 */
+  .toc {
+    top: var(--header-h);
+    z-index: 10;
+    max-height: none;
+    overflow-x: auto;
+    padding: 0.5rem;
+    border-radius: var(--radius);
+    background: var(--header-bg);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .toc .toc-title,
+  .toc .settings-nav-note,
+  .toc ol.toc-subs,
+  .toc button.toc-link.is-active::before {
+    display: none;
+  }
+
+  .toc > ol {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .toc button.toc-link {
+    white-space: nowrap;
+  }
+}
+
+/* ---------- プロンプトのプレビュー（Issue #108） ---------- */
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.6rem;
+}
+
+.segmented > button {
+  padding: 0.35rem 0.85rem;
+  font-size: 0.84rem;
+  border-radius: 999px;
+  box-shadow: none;
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text-2);
+}
+
+.segmented > button[aria-pressed="true"],
+.segmented > button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+}
+
+.segmented > .pill {
+  margin-left: 0.5rem;
+}
+
+.prompt-panes {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.prompt-panes.mode-split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .prompt-panes.mode-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.prompt-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.prompt-editor .prompt-pane textarea {
+  flex: 1;
+  min-height: 26rem;
+  margin: 0;
+  resize: vertical;
+}
+
+.pane-label {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.prompt-preview {
+  flex: 1;
+  min-height: 26rem;
+  max-height: 40rem;
+  overflow: auto;
+  padding: 1rem 1.15rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.markdown {
+  font-size: 0.9rem;
+  line-height: 1.75;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 1.1rem 0 0.4rem;
+  line-height: 1.4;
+}
+
+.markdown .md-h1 {
+  font-size: 1.15rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown .md-h2 {
+  font-size: 1.02rem;
+}
+
+.markdown .md-h3,
+.markdown .md-h4,
+.markdown .md-h5,
+.markdown .md-h6 {
+  font-size: 0.92rem;
+}
+
+.markdown p {
+  margin: 0.5rem 0;
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 0.4rem 0;
+  padding-left: 1.4rem;
+}
+
+.markdown li {
+  margin: 0.15rem 0;
+}
+
+.markdown li::marker {
+  color: var(--accent);
+}
+
+.markdown pre {
+  margin: 0.6rem 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: var(--surface-3);
+  overflow-x: auto;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.markdown blockquote {
+  margin: 0.6rem 0;
+  padding: 0.2rem 0 0.2rem 0.85rem;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-2);
+}
+
+.markdown hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1rem 0;
+}
+
+.prompt-view.markdown {
+  white-space: normal;
+  margin-top: 0.4rem;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+}
+
+/* ---------- 取り込み用のコマンドと、Markdown の表（Issue #206） ---------- */
+
+.upload-commands {
+  margin-top: 0.75rem;
+}
+
+.upload-commands > p {
+  margin: 0.5rem 0;
+}
+
+/* コピーのボタンは、コマンドの枠の右上に重ねる（Issue #214。縦に長くならないように）。 */
+.command-block {
+  position: relative;
+}
+
+.command-block pre {
+  margin: 0.4rem 0;
+  padding: 0.65rem 10rem 0.65rem 0.85rem;
+  border-radius: 8px;
+  background: var(--surface-3);
+  overflow-x: auto;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.command-block .row {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.35rem;
+  margin: 0;
+  gap: 0.35rem;
+  flex-direction: row-reverse;
+}
+
+.command-block button {
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 0.75rem;
+}
+
+.markdown .md-table {
+  margin: 0.6rem 0;
+}
+
+.markdown .md-table .table th,
+.markdown .md-table .table td {
+  vertical-align: top;
+  white-space: normal;
+}
+
+.markdown .md-table .table td:first-child {
+  min-width: 8rem;
+  font-weight: 600;
+}
+
+/* ---------- 使い方のページ（Issue #209、#212。左に一覧、右に1件） ---------- */
+
+.help-flow ol {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.help-flow button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: none;
+  text-align: left;
+  justify-content: flex-start;
+}
+
+.help-flow button.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.help-flow-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--grad);
+  color: var(--accent-text);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.help-flow-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.help-flow-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.help-flow-detail {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.help-layout {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.help-side {
+  position: sticky;
+  top: calc(var(--header-h) + 1rem);
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.help-search-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.help-side input {
+  width: 100%;
+}
+
+.help-count {
+  margin: 0.3rem 0 0.6rem;
+}
+
+.help-nav {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.help-nav button {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.help-nav button:hover {
+  background: var(--row-hover);
+}
+
+.help-nav button[aria-current="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.help-nav-sep {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border);
+}
+
+.help-none {
+  padding: 0.4rem 0.65rem;
+}
+
+.help-side-tools {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.help-side-tools button {
+  width: 100%;
+  font-size: 0.8rem;
+}
+
+.help-side-tools p {
+  margin: 0.5rem 0 0;
+}
+
+.help-main {
+  margin-top: 0;
+  padding: 1.75rem 2rem;
+}
+
+.help-main h2 {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.help-main h2:focus {
+  outline: none;
+}
+
+.help-main-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.help-who {
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.help-summary {
+  margin: 0.5rem 0 1.5rem;
+  color: var(--text-2);
+  font-size: 1rem;
+}
+
+.help-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.help-steps > li {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.help-step-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: var(--grad);
+  color: var(--accent-text);
+  font-weight: 800;
+}
+
+.help-step-text {
+  padding-top: 0.2rem;
+  font-size: 0.98rem;
+  line-height: 1.75;
+}
+
+.help-tips {
+  margin-top: 1.5rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius);
+  border-left: 4px solid var(--warn);
+  background: var(--warn-soft);
+}
+
+.help-tips h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  color: var(--warn-ink);
+}
+
+.help-tips ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+  line-height: 1.75;
+  color: var(--text-2);
+}
+
+.help-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.help-faq {
+  margin-top: 1rem;
+}
+
+.help-faq details {
+  border-top: 1px solid var(--border);
+  padding: 0.85rem 0;
+}
+
+.help-faq details:first-of-type {
+  border-top: none;
+}
+
+.help-main .help-faq details > summary {
+  font-weight: 700;
+}
+
+.help-faq details > p {
+  margin: 0.6rem 0 0.2rem;
+  color: var(--text-2);
+  font-size: 0.95rem;
+  line-height: 1.75;
+}
+
+.help-more {
+  margin-top: 1rem;
+}
+
+@media (max-width: 860px) {
+  /* 流れは横にスクロールする1行にし、本文までの距離を短くする。 */
+  .help-flow ol {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 7.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+
+  .help-flow-detail {
+    display: none;
+  }
+
+  .help-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .help-side {
+    position: static;
+  }
+
+  .help-main {
+    padding: 1.25rem 1.1rem;
+  }
+}
+
+/* ---------- はじめての監査のチェックリスト（Issue #209） ---------- */
+
+.onboarding {
+  margin: 0 0 1.25rem;
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.onboarding-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.onboarding-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.onboarding .onboarding-head p {
+  margin: 0.25rem 0 0;
+}
+
+.onboarding-tools {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.onboarding-bar {
+  height: 6px;
+  margin: 0.85rem 0;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.onboarding-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--grad);
+  transition: width 0.3s ease;
+}
+
+.onboarding-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.onboarding .onboarding-steps li {
+  display: flex;
+  gap: 0.55rem;
+  padding: 0.7rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.onboarding-steps li.is-current {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.onboarding-steps li.is-done {
+  opacity: 0.75;
+}
+
+.onboarding-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.onboarding-steps li.is-current .onboarding-mark {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.onboarding-steps li.is-done .onboarding-mark {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--accent-text);
+}
+
+.onboarding-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.onboarding-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.onboarding-detail {
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.onboarding-link {
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+@media (max-width: 1100px) {
+  .onboarding-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- 画面のツアー（Issue #209） ---------- */
+
+.tour-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  padding: 0.3rem 0.8rem 0.3rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+
+.tour-button-mark {
+  display: grid;
+  place-items: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.tour-backdrop {
+  position: fixed;
+  inset: 0;
+}
+
+.tour-spot {
+  position: fixed;
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 0 0 9999px rgb(8 10 20 / 0.55);
+  pointer-events: none;
+  transition:
+    top 0.2s ease,
+    left 0.2s ease,
+    width 0.2s ease,
+    height 0.2s ease;
+}
+
+.tour-pop {
+  position: fixed;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+.tour-count {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.tour-title {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+.tour-body {
+  font-size: 0.88rem;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+.tour-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.tour-nav {
+  display: flex;
+  gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot,
+  .onboarding-bar > span {
+    transition: none;
+  }
+}
+
+/* ---------- 取り込み用のコマンドの OS の切り替えと手順（Issue #214） ---------- */
+
+.os-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  border: none;
+}
+
+.os-switch legend {
+  margin-bottom: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.os-switch label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.os-switch label.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.os-switch input {
+  accent-color: var(--accent);
+}
+
+.cli-steps {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.3rem;
+}
+
+.upload-commands .cli-steps > li {
+  margin-top: 0.9rem;
+}
+
+.cli-steps > li::marker {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.cli-steps h4 {
+  margin: 0 0 0.2rem;
+  font-size: 0.9rem;
+}
+
+.upload-commands .cli-steps p {
+  margin: 0.25rem 0;
+}
+
+/* 構成図が登録済みの印と、置き換えのメニュー（Issue #228） */
+.diagram-set-badge {
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.diagram-replace-summary {
+  font-size: 0.9rem;
+  margin-bottom: 0.25rem;
+}
+
+/* スキャンの条件（Issue #248） */
+.scope-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.scope-form > label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.scope-form textarea {
+  width: 100%;
+  font-family: var(--mono, ui-monospace, monospace);
+}
+
+.scope-tools {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.scope-tools legend {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.scope-patterns {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.scope-guide .warn-box {
+  margin-top: 0.5rem;
+}
+
+.scope-note > p {
+  margin: 0 0 0.4rem;
+}
+
+.scope-note .facts {
+  margin: 0;
+}

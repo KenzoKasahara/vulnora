@@ -1,0 +1,59 @@
+# CI（#25）。PR と main への push でチェックと脆弱性検査を行う。
+# 公開リポジトリ（KenzoKasahara/vulnora）でだけ動く。開発用のリポジトリでは止めたまま（V4-13、#291）。
+# フォークからの PR でも github.repository は公開リポジトリになるので、リポジトリ名で判定する。
+# 週1回の脆弱性検査は vuln.yml に分けた（#103）。
+# アクションはコミット SHA で固定する。Trivy はアプリの SCA と同じ digest（backend/internal/scan/images.json）を使う。
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.repository == 'KenzoKasahara/vulnora'
+    # golangci-lint、go test、画面のビルド（型チェックを含む）。手元と同じコマンド（README「開発」）。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: コンテナでチェックする
+        run: docker build -f infra/Dockerfile --target check --output type=cacheonly .
+
+  vuln:
+    if: github.repository == 'KenzoKasahara/vulnora'
+    # 依存ライブラリとアプリのイメージの脆弱性を検査する（要件定義書 v3「依存ライブラリ管理」「コンテナイメージ」）。
+    # 修正版がある HIGH と CRITICAL があれば失敗させる。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Trivy のイメージを決める
+        run: echo "TRIVY_IMAGE=$(jq -r .trivy.ref backend/internal/scan/images.json)" >> "$GITHUB_ENV"
+      - name: 依存ライブラリ（go.sum、package-lock.json）を検査する
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+            fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --skip-dirs /src/spikes /src
+      - name: アプリのイメージをビルドする
+        run: |
+          docker build -f infra/Dockerfile -t vulnora:ci .
+          docker save vulnora:ci -o "$RUNNER_TEMP/vulnora.tar"
+      - name: アプリのイメージを検査する
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/vulnora.tar:/image.tar:ro" -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+            image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --input /image.tar

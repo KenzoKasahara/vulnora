@@ -1,0 +1,19 @@
+vulnora
+Copyright 2026 Kenzo Kasahara
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The vulnora binary embeds third-party software (Go modules and the web UI's
+JavaScript dependencies) and the Go standard library. Their licenses are listed
+in the third-party notices shipped with each release (THIRD_PARTY_NOTICES.md).
+
+The vulnora container image also includes the docker CLI (Apache License 2.0),
+which vulnora uses to start the scanning containers. The licenses of the docker
+CLI and the Go modules it includes are listed in
+/usr/share/doc/vulnora/THIRD_PARTY_NOTICES-docker-cli.md in the image.
+
+vulnora does not bundle the scanning tools (Semgrep, Trivy, Gitleaks, Checkov)
+or the PDF converter (Marp CLI). They are separate container images that the
+user downloads with `vulnora update-db` and are governed by their own licenses.
+The Semgrep rules shipped with vulnora (backend/internal/scan/rules) are written
+for this project and are licensed under the Apache License, Version 2.0.

@@ -1,0 +1,12 @@
+# ビルドに必要なものだけを送る。顧客コードや検証用サンプル、生成したテストデータを入れない。
+*
+!backend/
+!frontend/
+!infra/config.container.json
+!infra/release/
+!LICENSE
+!NOTICE
+backend/internal/web/dist/app/
+backend/vulnora
+backend/vulnora.exe
+frontend/node_modules/

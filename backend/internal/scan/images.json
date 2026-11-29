@@ -1,0 +1,29 @@
+{
+  "_comment": "スキャンツールのイメージ。公開から7日以上たった安定版を digest で固定する（要件定義書 v3「コンテナイメージ」）。更新は検証してから意図的に行う。確認日 2026-10-13。",
+  "semgrep": {
+    "version": "1.179.0",
+    "released": "2026-10-02",
+    "ref": "docker.io/semgrep/semgrep:1.179.0@sha256:93963d9295a366f59e4850127b1550400ee7b388f04fe144e4a1f6325d96e01b"
+  },
+  "trivy": {
+    "version": "0.75.0",
+    "released": "2026-10-01",
+    "ref": "docker.io/aquasec/trivy:0.75.0@sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa"
+  },
+  "gitleaks": {
+    "version": "8.30.1",
+    "released": "2026-03-21",
+    "ref": "ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
+  },
+  "checkov": {
+    "version": "3.3.23",
+    "released": "2026-10-05",
+    "ref": "docker.io/bridgecrew/checkov:3.3.23@sha256:e6e825ba7e2e1e7ea5a831d55dc826a1f7c78edc80ed3ccf30979080843b28a5"
+  },
+  "marp": {
+    "_comment": "スキャンツールではない。レポートを PDF に変換する（Issue #40）。確認日 2026-11-11。",
+    "version": "4.5.1",
+    "released": "2026-09-06",
+    "ref": "docker.io/marpteam/marp-cli:v4.5.1@sha256:3cf660df7b9737f875e57f7169dff0b08d1d3ab604ea2d655ab761102942fa42"
+  }
+}
