@@ -2653,6 +2653,15 @@ label.check {
   gap: 0.5rem;
 }
 
+/* 監査ログ（Issue #332） */
+.audit-filter {
+  margin-bottom: 1rem;
+}
+
+.audit-detail {
+  overflow-wrap: anywhere;
+}
+
 /* ---------- 多要素認証（Issue #81） ---------- */
 
 .totp-setup {

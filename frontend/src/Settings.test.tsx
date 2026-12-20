@@ -107,10 +107,10 @@ describe("設定の画面（Issue #230）", () => {
     ["viewer", false],
   ] as const)("%s に管理者だけの項目を出すか: %s", (role, isAdmin) => {
     const { container } = renderAs(role);
-    for (const label of ["利用者", "優先度の加点", "AI（ローカル LLM）", "AI（外部への送信）", "プロンプト"]) {
+    for (const label of ["利用者", "優先度の加点", "AI（ローカル LLM）", "AI（外部への送信）", "プロンプト", "監査ログ"]) {
       expect(nav().queryByRole("button", { name: label }) !== null).toBe(isAdmin);
     }
-    for (const id of ["settings-users", "settings-priority", "settings-ai", "settings-external-ai", "settings-prompt"]) {
+    for (const id of ["settings-users", "settings-priority", "settings-ai", "settings-external-ai", "settings-prompt", "settings-audit"]) {
       expect(container.querySelector(`#${id}`) !== null).toBe(isAdmin);
     }
     expect(nav().getByRole("button", { name: "アカウント" })).toBeTruthy();

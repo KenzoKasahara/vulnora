@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -349,5 +350,86 @@ func TestFixedSources(t *testing.T) {
 		if !strings.HasPrefix(u, "https://") || strings.ContainsAny(u, "?@") {
 			t.Errorf("取得元が想定と違う: %s", u)
 		}
+	}
+}
+
+// Issue #374: ファイルが変わらなければ読み直さず、更新日時か大きさが変われば読み直す。
+func TestGetStatusCache(t *testing.T) {
+	dir := t.TempDir()
+	writeData(t, dir, sampleEPSS, sampleKEV)
+	kevPath := filepath.Join(dir, kevFile)
+	fi, err := os.Stat(kevPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := GetStatus(dir); st.KEVVersion != "2026.11.10" {
+		t.Fatalf("status = %+v", st)
+	}
+
+	// 大きさと更新日時を変えずに中身だけを書き換えると、読み直さないので前の版のまま。
+	same := strings.Replace(sampleKEV, "2026.11.10", "2026.11.11", 1)
+	if err := os.WriteFile(kevPath, []byte(same), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(kevPath, fi.ModTime(), fi.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	st := GetStatus(dir)
+	if st.KEVVersion != "2026.11.10" {
+		t.Fatalf("ファイルが変わっていないのに読み直した: %+v", st)
+	}
+	// 返した値を書き換えても、持っている結果に響かない。
+	*st.KEVFetchedAt = time.Time{}
+	if st := GetStatus(dir); st.KEVFetchedAt == nil || st.KEVFetchedAt.IsZero() {
+		t.Fatalf("持っている結果が書き換わった: %+v", st)
+	}
+
+	// 更新日時が変われば読み直す。
+	later := fi.ModTime().Add(time.Minute)
+	if err := os.Chtimes(kevPath, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if st := GetStatus(dir); st.KEVVersion != "2026.11.11" {
+		t.Fatalf("更新日時が変わったのに読み直さない: %+v", st)
+	}
+
+	// ファイルを消せば、未取得になる。
+	if err := os.Remove(kevPath); err != nil {
+		t.Fatal(err)
+	}
+	if st := GetStatus(dir); st.KEVVersion != "" || st.KEVFetchedAt != nil || st.EPSSDate == "" {
+		t.Fatalf("消したのに残っている: %+v", st)
+	}
+}
+
+// ファイルがあるのに読めなかった結果は持たず、読めるようになったら（ファイルの更新日時と大きさが同じでも）読み直す。
+func TestGetStatusCacheSkipsReadFailure(t *testing.T) {
+	dir := t.TempDir()
+	writeData(t, dir, sampleEPSS, sampleKEV)
+	kevPath := filepath.Join(dir, kevFile)
+	fi, err := os.Stat(kevPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 同じ大きさの、JSON でない中身にする（読み込みに失敗する）。
+	broken := strings.Repeat("x", int(fi.Size()))
+	if err := os.WriteFile(kevPath, []byte(broken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(kevPath, fi.ModTime(), fi.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if st := GetStatus(dir); st.KEVVersion != "" {
+		t.Fatalf("壊れた KEV を読めた: %+v", st)
+	}
+	// 中身を戻す（大きさと更新日時は同じ）。失敗した結果を持っていなければ、読み直して版が出る。
+	if err := os.WriteFile(kevPath, []byte(sampleKEV), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(kevPath, fi.ModTime(), fi.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if st := GetStatus(dir); st.KEVVersion != "2026.11.10" {
+		t.Fatalf("読めなかった結果を持ち続けている: %+v", st)
 	}
 }

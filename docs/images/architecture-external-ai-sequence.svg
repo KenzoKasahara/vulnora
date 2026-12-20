@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 629" width="960" height="629" font-family="sans-serif" font-size="12" fill="#1f2328">
+  <title>外部 AI への送信の流れ</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="629" fill="#ffffff"/>
+
+  <!-- 下に敷く線 -->
+  <line x1="90" y1="64" x2="90" y2="583" stroke="#d0d7de" stroke-width="1.5"/>
+  <line x1="270" y1="64" x2="270" y2="583" stroke="#d0d7de" stroke-width="1.5"/>
+  <line x1="450" y1="64" x2="450" y2="583" stroke="#d0d7de" stroke-width="1.5"/>
+  <line x1="660" y1="64" x2="660" y2="583" stroke="#d0d7de" stroke-width="1.5"/>
+  <line x1="860" y1="64" x2="860" y2="583" stroke="#d0d7de" stroke-width="1.5"/>
+
+  <!-- 箱（灰） -->
+  <g fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5">
+    <rect x="25" y="16" width="130" height="48" rx="6"/>
+  </g>
+
+  <!-- 箱 -->
+  <g fill="#ffffff" stroke="#8c959f" stroke-width="1.5">
+    <rect x="205" y="16" width="130" height="48" rx="6"/>
+    <rect x="385" y="16" width="130" height="48" rx="6"/>
+    <rect x="595" y="16" width="130" height="48" rx="6"/>
+  </g>
+
+  <!-- 箱（赤）・点線 -->
+  <g fill="#fdecea" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="6 4">
+    <rect x="785" y="16" width="150" height="48" rx="6"/>
+  </g>
+
+  <!-- 矢印 -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <path d="M90,99 H268"/>
+    <path d="M270,140 H448"/>
+    <path d="M450,166 H478 V184 H452"/>
+    <path d="M450,250 H658"/>
+    <path d="M90,332 H268"/>
+    <path d="M270,373 H448"/>
+    <path d="M450,399 H478 V417 H452"/>
+    <path d="M450,466 H858"/>
+    <path d="M450,533 H478 V551 H452"/>
+  </g>
+
+  <!-- 矢印（点線） -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none" marker-end="url(#arrow)" stroke-dasharray="6 4">
+    <path d="M450,291 H92"/>
+    <path d="M860,507 H452"/>
+  </g>
+
+  <!-- 箱の中の文字 -->
+  <g text-anchor="middle">
+    <text x="90" y="36" font-size="13" font-weight="bold">利用者</text>
+    <text x="90" y="53">（メンバー以上）</text>
+    <text x="270" y="44.5" font-size="13" font-weight="bold">API</text>
+    <text x="450" y="36" font-size="13" font-weight="bold">ai</text>
+    <text x="450" y="53">（external.go）</text>
+    <text x="660" y="44.5" font-size="13" font-weight="bold">ワークスペース</text>
+    <text x="860" y="44.5" font-size="13" font-weight="bold">OpenAI / Anthropic</text>
+  </g>
+
+  <!-- 矢印の説明（白い縁取りで線と重なっても読めるようにする） -->
+  <g fill="#57606a" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">
+    <text x="180" y="90">外部 AI に送る（検出結果1件）</text>
+    <text x="360" y="131">プレビューを作る</text>
+    <text x="488" y="179" text-anchor="start">有効か、区分と送信レベル、上限を確かめ、</text>
+    <text x="488" y="196" text-anchor="start">送信レベルの範囲でシークレットを伏せた内容を組み立てる</text>
+    <text x="555" y="224">送る内容を ai-transmissions/ に保存</text>
+    <text x="555" y="241">（DB には SHA-256 だけ）</text>
+    <text x="270" y="282">プレビュー（15分で失効）</text>
+    <text x="180" y="323">確認（本人、画面のセッションだけ）</text>
+    <text x="360" y="364">上限を確かめ直して送信待ちに</text>
+    <text x="488" y="412" text-anchor="start">送る直前に、設定、上限、スキャンの実行中でないかを確かめ直し、</text>
+    <text x="488" y="429" text-anchor="start">保存した内容の SHA-256 を確かめる</text>
+    <text x="655" y="457">保存した内容をそのまま送る（リダイレクトに進まない）</text>
+    <text x="655" y="498">JSON スキーマで縛った応答</text>
+    <text x="488" y="546" text-anchor="start">ローカル LLM と同じ検証をして</text>
+    <text x="488" y="563" text-anchor="start">ai_analyses に提案として保存</text>
+  </g>
+
+  <!-- そのほか（線、凡例） -->
+  <line x1="10" y1="607" x2="50" y2="607" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="58" y="612">呼び出し</text>
+  <line x1="130" y1="607" x2="170" y2="607" stroke="#57606a" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="178" y="612">応答</text>
+  <rect x="230" y="597" width="40" height="20" rx="4" fill="#fdecea" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <text x="278" y="612">PC やサーバーの外</text>
+</svg>

@@ -5,10 +5,10 @@
 #   docker build -f infra/Dockerfile --target dist --build-arg VERSION=v1.2.3 --output type=local,dest=dist .
 # マルチアーキのイメージは、画面とバイナリのビルドをビルドする機械の CPU（BUILDPLATFORM）で動かし、Go のクロスコンパイルで作る。
 # 依存の取得だけが外部通信をし、ビルドとテストは --network=none で動かす。
-# ベースイメージはタグと digest で固定する（要件定義書 v3「コンテナイメージ」）。更新は検証してから意図的に行う。確認日 2026-10-13（golang と docker は 2026-11-11、#26）。
+# ベースイメージはタグと digest で固定する（要件定義書 v3「コンテナイメージ」）。更新は検証してから意図的に行う。確認日 2026-10-13（node は 2026-12-18、#428。golang と docker は 2026-12-18、#432）。
 
 # --- 画面のビルド ---
-FROM --platform=$BUILDPLATFORM node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS web
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS web
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN npm ci
@@ -17,7 +17,7 @@ COPY frontend/ ./
 RUN --network=none npm run build
 
 # --- バイナリのビルド ---
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG TARGETOS TARGETARCH
 # 版。リリースのビルドで --build-arg VERSION=v1.2.3 を渡す（vulnora version で表示する）。
 ARG VERSION=dev
@@ -75,21 +75,24 @@ COPY --from=distbuild /dist/ /
 
 # --- docker CLI（スキャン用コンテナの起動に使う。静的リンクのバイナリだけを取り出す）---
 # 版を上げるときは、下の dockercli-src の DOCKER_CLI_VERSION と DOCKER_CLI_COMMIT も合わせる（合わないと dockernotices が止まる）。
-FROM docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb AS dockercli
+FROM docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS dockercli
 
 # --- docker CLI のライセンス（Issue #130）---
 # docker のイメージにはライセンスのファイルが無く、バイナリにも Go のモジュールの一覧が無い（GOPATH モードでビルドされている）。
 # そこで、同じ版の docker/cli のソースを取り、コミットの SHA を確かめてから、ライセンスと NOTICE のファイルと vendor/modules.txt だけを残す。
 # コミットは `git ls-remote https://github.com/docker/cli 'refs/tags/v<版>^{}'` で調べる。
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS dockercli-src
-ARG DOCKER_CLI_VERSION=29.9.2
-ARG DOCKER_CLI_COMMIT=a82e528901260c8df6073311379eac65f92db204
+# 版は、ソースの VERSION ファイルではなく DOCKER_CLI_VERSION から書く。docker/cli はパッチ版で VERSION を上げない（v29.10.2 でも 29.10.0。#432）。
+# タグ v<版> を取り、コミットの SHA を確かめているので、この版とソースは合っている。
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS dockercli-src
+ARG DOCKER_CLI_VERSION=29.10.2
+ARG DOCKER_CLI_COMMIT=57d3ebd50e85d419aea23dcbab0d012e0863e930
 RUN apk add --no-cache git \
  && git -c advice.detachedHead=false clone --quiet --depth 1 --branch "v${DOCKER_CLI_VERSION}" https://github.com/docker/cli /tmp/cli \
  && test "$(git -C /tmp/cli rev-parse HEAD)" = "${DOCKER_CLI_COMMIT}" \
  && mkdir -p /out \
  && cd /tmp/cli \
- && cp LICENSE NOTICE VERSION /out/ \
+ && cp LICENSE NOTICE /out/ \
+ && echo "${DOCKER_CLI_VERSION}" > /out/VERSION \
  && git rev-parse HEAD > /out/COMMIT \
  && find vendor -type f \( -iname 'licen*' -o -iname 'copying*' -o -iname 'notice*' -o -iname 'unlicense*' -o -name modules.txt \) | tar -cf - -T - | tar -xf - -C /out
 

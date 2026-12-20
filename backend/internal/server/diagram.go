@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -47,22 +48,35 @@ func (s *Server) getDiagram(w http.ResponseWriter, r *http.Request) {
 }
 
 // listDiagramCandidates は、取り込んだリポジトリの中から構成図の候補（Mermaid）を探して返す。
-// 画面のプレビューにもシークレットの生値を出さないよう、Mermaid は伏せてから返す（Issue #183）。
-// key は伏せる前の中身から作ったもののまま。選んだ図は、保存するときに saveDiagram が伏せる。
+// 画面のプレビューにもシークレットの生値を出さない（Issue #183）。Mermaid も key も、diagram.FindCandidates が
+// 伏せたあとの図から作ったもの（Issue #412）。選んだ図は、保存するときに saveDiagram がもう一度伏せる（何度かけても変わらない）。
 func (s *Server) listDiagramCandidates(w http.ResponseWriter, r *http.Request) {
 	id, ok := s.projectID(w, r)
 	if !ok {
 		return
 	}
-	items, err := diagram.FindCandidates(s.WS.SourceDir(id))
-	if err != nil {
-		s.internalError(w, r, err)
+	items, err := s.findCandidates(r.Context(), id)
+	if !s.candidatesError(w, r, id, err) {
 		return
 	}
-	for i := range items {
-		items[i].Mermaid = diagram.Mask(items[i].Mermaid)
-	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// candidatesError は、候補の探索のエラーを応答に書く。続けてよければ true を返す（Issue #406）。
+// 要求が取り消されていたら（接続が切れていたら）、応答は書かない。
+func (s *Server) candidatesError(w http.ResponseWriter, r *http.Request, id int64, err error) bool {
+	switch {
+	case err == nil:
+		return true
+	case r.Context().Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)):
+		// 取り消しで打ち切ったときだけ。ほかのエラーは、接続が切れていても internalError で記録する。
+		s.Log.Info("diagram candidates search canceled", "requestId", requestIDFrom(r.Context()), "projectId", id)
+	case errors.Is(err, errCandidatesBusy):
+		writeError(w, r, http.StatusConflict, "candidates_busy", err.Error())
+	default:
+		s.internalError(w, r, err)
+	}
+	return false
 }
 
 // diagramReq は構成図を用意する方法。
@@ -90,9 +104,8 @@ func (s *Server) createDiagram(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, http.StatusBadRequest, "invalid_input", "key が不正です")
 			return
 		}
-		items, err := diagram.FindCandidates(s.WS.SourceDir(id))
-		if err != nil {
-			s.internalError(w, r, err)
+		items, err := s.findCandidates(r.Context(), id)
+		if !s.candidatesError(w, r, id, err) {
 			return
 		}
 		found := false
@@ -111,7 +124,21 @@ func (s *Server) createDiagram(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, http.StatusBadRequest, "invalid_input", "key は source が repo のときだけ指定できます")
 			return
 		}
-		g, err := diagram.Generate(s.WS.SourceDir(id))
+		// 細工した IaC では読むのに数分かかりうるので、同時に1つにし、接続が切れたら打ち切る（Issue #404）。
+		if !s.generateMu.TryLock() {
+			writeError(w, r, http.StatusConflict, "generate_busy", "ほかの構成図を生成しています。終わってからもう一度試してください")
+			return
+		}
+		// 生成の途中で panic しても、ロックが残って以後ずっと断ることにならないよう、defer で外す。
+		g, err := func() (diagram.Generated, error) {
+			defer s.generateMu.Unlock()
+			return diagram.Generate(r.Context(), s.WS.SourceDir(id))
+		}()
+		if r.Context().Err() != nil {
+			// 利用者が要求を取り消した（接続を切った）。応答は誰も受け取らない。
+			s.Log.Info("diagram generation canceled", "requestId", requestIDFrom(r.Context()), "projectId", id)
+			return
+		}
 		if errors.Is(err, diagram.ErrNothingFound) {
 			writeError(w, r, http.StatusUnprocessableEntity, "nothing_found", err.Error())
 			return

@@ -96,6 +96,13 @@ func TestSafeRel(t *testing.T) {
 		{"C:/evil.py", ""},
 		{"file:stream", ""},
 		{"a\x00b", ""},
+		{"src/a\nb.py", ""},
+		{"src/a\rb.py", ""},
+		{"src/a\tb.py", ""},
+		{"src/a\x1b[31mb.py", ""},
+		{"src/a\x7fb.py", ""},
+		{"a\nb/app.py", ""},
+		{"src/日本語 名前~.py", filepath.FromSlash("src/日本語 名前~.py")},
 		{".", ""},
 		{"", ""},
 	}
@@ -188,6 +195,10 @@ func TestIngestArchiveSafety(t *testing.T) {
 		{name: "/abs.py", body: "evil"},
 		{name: "link-out", symlink: "/etc/passwd"},
 		{name: "link-in", symlink: "src/app.py"},
+		// 制御文字を含む名前は展開せず、飛ばした数に入れる（Issue #251）
+		{name: "src/new\nline.py", body: "evil"},
+		{name: "src/tab\t.py", body: "evil"},
+		{name: "src/esc\x1b.py", body: "evil"},
 	}
 	tests := []struct {
 		name string
@@ -204,10 +215,17 @@ func TestIngestArchiveSafety(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if u.FileCount != 1 || u.SkippedCount != 4 {
+			if u.FileCount != 1 || u.SkippedCount != 7 {
 				t.Fatalf("files = %d, skipped = %d", u.FileCount, u.SkippedCount)
 			}
 			src := ws.UploadSourceDir(1, u.ID)
+			names, err := os.ReadDir(filepath.Join(src, "src"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(names) != 1 || names[0].Name() != "app.py" {
+				t.Fatalf("src の中身 = %v", names)
+			}
 			if _, err := os.Stat(filepath.Join(src, "src", "app.py")); err != nil {
 				t.Fatal(err)
 			}

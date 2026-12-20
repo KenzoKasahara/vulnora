@@ -108,7 +108,7 @@ func TestFindCandidates(t *testing.T) {
 		"u1/src/main.go":           "package main\n",
 		"u1/node_modules/x/doc.md": "```mermaid\nflowchart LR\n  ignored --> me\n```\n",
 	})
-	got, err := FindCandidates(root)
+	got, err := FindCandidates(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestFindCandidates(t *testing.T) {
 	}
 
 	// 取り込んだものが無いプロジェクトでは、候補は空。
-	empty, err := FindCandidates(t.TempDir())
+	empty, err := FindCandidates(t.Context(), t.TempDir())
 	if err != nil || len(empty) != 0 {
 		t.Fatalf("empty = %+v, err = %v", empty, err)
 	}
@@ -157,7 +157,7 @@ func TestFindCandidatesIgnoresSymlink(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(root, "u1", "docs")); err != nil {
 		t.Skipf("シンボリックリンクを作れない環境: %v", err)
 	}
-	got, err := FindCandidates(root)
+	got, err := FindCandidates(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestGenerateFromIaC(t *testing.T) {
 		"u1/package.json":       `{"dependencies":{"express":"4.0.0","mysql2":"3.0.0"}}`,
 		"u1/.github/ci.yml":     "name: ci\non: push\n",
 	})
-	got, err := Generate(root)
+	got, err := Generate(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +399,7 @@ func TestGenerateFromSource(t *testing.T) {
 		"u1/.github/workflows/ci.yml":    "name: ci\n",
 		"u1/docs/readme.txt":             "mysql を使う予定",
 	})
-	got, err := Generate(root)
+	got, err := Generate(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +437,7 @@ func TestGenerateNothingFound(t *testing.T) {
 		"IaC だが部品が無い": {"u1/main.tf": "resource \"aws_iam_role\" \"r\" {}\n", "u1/ci.yaml": "name: ci\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Generate(writeTree(t, files)); !errors.Is(err, ErrNothingFound) {
+			if _, err := Generate(t.Context(), writeTree(t, files)); !errors.Is(err, ErrNothingFound) {
 				t.Fatalf("err = %v", err)
 			}
 		})
@@ -449,7 +449,7 @@ func TestGenerateSanitizesLabels(t *testing.T) {
 	root := writeTree(t, map[string]string{
 		"u1/compose.yaml": "services:\n  web:\n    image: 'x\"]; click n0 call alert(1) %% <script>#quot;'\n    ports:\n      - \"80\\\"|x:80\"\n",
 	})
-	got, err := Generate(root)
+	got, err := Generate(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -474,7 +474,7 @@ func TestGraphLimit(t *testing.T) {
 	for i := range maxNodes + 5 {
 		b.WriteString("  s" + strings.Repeat("x", i) + ":\n    image: app\n")
 	}
-	got, err := Generate(writeTree(t, map[string]string{"compose.yml": b.String()}))
+	got, err := Generate(t.Context(), writeTree(t, map[string]string{"compose.yml": b.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,6 +3,9 @@
 # 公開リポジトリでも動かすと同じ知らせが2通届くため（#291）。週1回と手動でだけ動かす。
 # 検査の中身は ci.yml の vuln ジョブと同じ。アクションはコミット SHA で固定し、Trivy はアプリの SCA と同じ digest
 # （backend/internal/scan/images.json）を使う。
+# 依存の検査が失敗しても、イメージの検査は動かす（片方の失敗で、もう片方の結果が見えなくならないように。#433）。
+# ここだけ、compose.yaml で使う postgres と docker-socket-proxy も検査する。上流がイメージを作り直すまで直せない
+# ものがあるので、結果をログに出すだけで失敗させない（2026-12-18 の利用者の決定。#433）。
 name: vuln
 
 on:
@@ -29,6 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Trivy のイメージを決める
+        id: trivy
         run: echo "TRIVY_IMAGE=$(jq -r .trivy.ref backend/internal/scan/images.json)" >> "$GITHUB_ENV"
       - name: 依存ライブラリ（go.sum、package-lock.json）を検査する
         run: |
@@ -36,11 +40,32 @@ jobs:
             fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
             --skip-dirs /src/spikes /src
       - name: アプリのイメージをビルドする
+        id: build
+        if: ${{ !cancelled() && steps.trivy.outcome == 'success' }}
         run: |
           docker build -f infra/Dockerfile -t vulnora:vuln .
           docker save vulnora:vuln -o "$RUNNER_TEMP/vulnora.tar"
       - name: アプリのイメージを検査する
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           docker run --rm -v "$RUNNER_TEMP/vulnora.tar:/image.tar:ro" -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
             image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
             --input /image.tar
+      - name: 同梱のイメージ（postgres、docker-socket-proxy）を検査する（結果を出すだけで失敗させない）
+        if: ${{ !cancelled() && steps.trivy.outcome == 'success' }}
+        run: |
+          # vulnora 本体（image: ${VULNORA_IMAGE:-...}）を除いた image: の行が、すべて digest 付きで拾えることを確かめる。
+          # digest の固定が外れたイメージが、黙って検査から漏れないようにする。
+          want=$(grep -cE '^[[:space:]]+image:[[:space:]]+[^$[:space:]]' infra/compose.yaml)
+          refs=$(grep -oE 'image: [A-Za-z0-9./:_-]+@sha256:[0-9a-f]{64}' infra/compose.yaml | cut -d' ' -f2)
+          got=$(printf '%s\n' "$refs" | grep -c .)
+          if [ "$got" -eq 0 ] || [ "$got" -ne "$want" ]; then
+            echo "::error::infra/compose.yaml の image: の行（${want} 件）のうち、digest 付きで読めたのは ${got} 件です"
+            exit 1
+          fi
+          printf '%s\n' "$refs" | while read -r ref; do
+            echo "::group::$ref"
+            docker run --rm -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+              image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 "$ref"
+            echo "::endgroup::"
+          done

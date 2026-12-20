@@ -307,7 +307,7 @@ func TestSessionLifetime(t *testing.T) {
 	}
 }
 
-// TestChangePassword は、パスワードを変えると、ほかのセッションが失効することを確かめる。
+// TestChangePassword は、パスワードを変えると、ほかのセッションが失効し、API トークンは残ることを確かめる。
 func TestChangePassword(t *testing.T) {
 	s := newBareTestServer(t)
 	h := s.Handler()
@@ -350,6 +350,10 @@ func TestChangePassword(t *testing.T) {
 	}
 	if w := do(t, h, http.MethodGet, "/api/me", nil, withCookie(other)); w.Code != http.StatusUnauthorized {
 		t.Fatalf("ほかのセッションが失効していない: %d", w.Code)
+	}
+	// API トークンは消さない（2026-12-06 の利用者の決定。#356）。漏れたものは本人が画面で失効させる。
+	if w := do(t, h, http.MethodGet, "/api/me", nil, withBearer(bearer)); w.Code != http.StatusOK {
+		t.Fatalf("パスワードを変えたら API トークンが使えなくなった: %d", w.Code)
 	}
 	b, _ := json.Marshal(map[string]string{"username": "kenzo", "password": testPassword})
 	if w := do(t, h, http.MethodPost, "/api/auth/login", strings.NewReader(string(b)), browser()...); w.Code != http.StatusUnauthorized {

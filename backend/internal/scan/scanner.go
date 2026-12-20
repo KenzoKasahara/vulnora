@@ -146,19 +146,9 @@ func (s *Scanner) wakeWorker() {
 	}
 }
 
-// sourceKey は、いまのスキャン対象を表す文字列を返す。アップロードごとの展開先（u<uploadID>）の名前を並べたもの。
-// アップロードは展開したあと書き換えず、置き換えると ID が変わるので、名前の並びが同じなら中身も同じ。対象が無ければ空。
+// sourceKey は、いまのスキャン対象の版を返す（workspace の SourceVersion）。
 func (s *Scanner) sourceKey(projectID int64) (string, error) {
-	entries, err := os.ReadDir(s.WS.SourceDir(projectID))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", err
-	}
-	names := make([]string, 0, len(entries))
-	for _, e := range entries {
-		names = append(names, e.Name())
-	}
-	slices.Sort(names)
-	return strings.Join(names, ","), nil
+	return s.WS.SourceVersion(projectID)
 }
 
 // Retry は、終わったスキャンの失敗したツールだけをやり直すよう受け付ける（Issue #54）。実行はワーカーが行う。

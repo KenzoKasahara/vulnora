@@ -377,6 +377,57 @@ func TestBuildUserMessageKeepsDataSeparate(t *testing.T) {
 	}
 }
 
+// Issue #355: 検出結果の文字列の欄は、パスやパッケージ名も伏せてから渡す。普通の値は変えない。
+func TestBuildUserMessageMasksAllFields(t *testing.T) {
+	f := store.Finding{
+		Tool: "trivy", Category: "sca", Title: "t", Severity: "high",
+		FilePath:    "u1/token=" + fakeGHToken + "/package-lock.json",
+		PackageName: "pkg-" + fakeGHToken, InstalledVersion: "1.0.0", FixedVersion: "1.0.1", CVEID: "CVE-2026-0001",
+	}
+	msg, err := buildUserMessage(f, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(msg, fakeGHToken) {
+		t.Fatalf("パスかパッケージ名の値が残っている:\n%s", msg)
+	}
+	var in userInput
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(msg, userPreamble)), &in); err != nil {
+		t.Fatal(err)
+	}
+	if in.Finding.Tool != "trivy" || in.Finding.Severity != "high" || in.Finding.InstalledVersion != "1.0.0" || in.Finding.CVEID != "CVE-2026-0001" {
+		t.Fatalf("普通の値が変わった: %+v", in.Finding)
+	}
+
+	// コード片のパスも伏せる。
+	ws, err := workspace.New(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ws.EnsureProject(1); err != nil {
+		t.Fatal(err)
+	}
+	rel := "u1/" + fakeGHToken + "/app.py"
+	writeSource(t, ws, rel, numbered(3))
+	snip, err := readSnippet(ws.SourceDir(1), store.Finding{Category: "sast", FilePath: rel, StartLine: intp(1)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(snip.FilePath, fakeGHToken) || !strings.HasSuffix(snip.FilePath, "/app.py") {
+		t.Fatalf("コード片のパス: %q", snip.FilePath)
+	}
+
+	// 判定の問い合わせも、同じ欄を伏せる。
+	req, _ := buildJudgeRequest("nimble", store.Diagram{Mermaid: "flowchart LR\n  a --> b"}, f)
+	b, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), fakeGHToken) {
+		t.Fatalf("判定の問い合わせに値が残っている:\n%s", b)
+	}
+}
+
 // --- Analyzer ---
 
 type fakeProvider struct {

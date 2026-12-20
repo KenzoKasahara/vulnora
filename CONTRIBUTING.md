@@ -57,7 +57,7 @@ vulnora は利用者の非公開のコードを扱うので、次の点を変え
 | 外部通信 | 依存の取得（`npm ci`、`go mod download`）だけ。ビルド、リント、テストは `--network=none` で動く |
 | 版 | アプリの Dockerfile と同じベースイメージを使う。golangci-lint もタグと digest で固定している（`infra/Dockerfile`） |
 | 結果 | 失敗すると終了コードが 0 以外になる。ソースが変わっていなければ前回の成功（キャッシュ）を使う。必ず流し直すときは `--no-cache-filter check`、ログを全部見るときは `--progress=plain` を付ける |
-| DB を使うテスト | テスト専用の PostgreSQL（18.6。digest で固定）で流す。データは tmpfs に置き、ポートを公開せず、外に出られないネットワークで動く。テストごとに schema を分ける |
+| DB を使うテスト | テスト専用の PostgreSQL（18.7。digest で固定）で流す。データは tmpfs に置き、ポートを公開せず、外に出られないネットワークで動く。テストごとに schema を分ける |
 | 画面の開発 | `backend` を起動したうえで、`frontend/` で `npm run dev`。Vite のプロキシで同一オリジンにする |
 
 ## 配布物を手元で作る

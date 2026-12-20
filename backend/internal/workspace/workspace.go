@@ -21,7 +21,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 )
 
 // DirPerm は本人だけが読み書きできる権限。
@@ -99,6 +101,21 @@ func (w *Workspace) UploadsDir(projectID int64) string {
 // SourceDir はスキャン対象のルート。
 func (w *Workspace) SourceDir(projectID int64) string {
 	return filepath.Join(w.ProjectDir(projectID), "source")
+}
+
+// SourceVersion は、いまのスキャン対象の版を表す文字列を返す。アップロードごとの展開先（u<uploadID>）の名前を並べたもの。
+// アップロードは展開したあと書き換えず、置き換えると ID が変わるので、名前の並びが同じなら中身も同じ。対象が無ければ空。
+func (w *Workspace) SourceVersion(projectID int64) (string, error) {
+	entries, err := os.ReadDir(w.SourceDir(projectID))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	slices.Sort(names)
+	return strings.Join(names, ","), nil
 }
 
 // UploadSourceDir はアップロード1件分の展開先。

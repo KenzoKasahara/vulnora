@@ -1,12 +1,12 @@
 # 初期セットアップガイド
 
-vulnora は顧客から預かった非公開のコードや、スキャンで見つかったシークレットの場所を PC に保存する。アプリ自体はデータを暗号化しないので、PC 側で守る必要がある。使い始める前に、この文書の3つの作業を済ませる。
+vulnora は顧客から預かった非公開のコードや、スキャンで見つかったシークレットの場所を PC に保存する。アプリ自体はデータを暗号化しないので、PC 側で守る必要がある。顧客の非公開コードを取り込む前に、この文書の3つの作業を済ませる（公開のサンプルで試すだけなら、後でもよい）。
 
 1. ディスク暗号化を有効にする（必須）
 2. データ保存先を本人だけが読み書きできるようにする
 3. バックアップを取るなら、暗号化して保管する
 
-アプリのビルドと起動の手順は [README](../README.md) にある。
+アプリの起動の手順は [README](../README.md#はじめかた) と、[入れ方と起動の詳しい手順](install.md) にある。
 
 ## 1. ディスク暗号化を有効にする
 
@@ -18,13 +18,13 @@ vulnora の利用には、OS のディスク暗号化が前提になる。PC の
 | macOS | FileVault | `fdesetup status` で `FileVault is On.` と出る |
 | Linux | LUKS | `lsblk -o NAME,TYPE,FSTYPE,MOUNTPOINTS` で、`/` や `/home` の上に `crypt` の行がある |
 
-Linux の LUKS は OS のインストール時に設定するのが普通で、あとから有効にするには再インストールか `cryptsetup reencrypt` が必要になる。手間はかかるが、暗号化していない PC では使わない。
+Linux の LUKS は OS のインストール時に設定するのが普通で、あとから有効にするには再インストールか `cryptsetup reencrypt` が必要になる。手間はかかるが、暗号化していない PC に顧客のコードを入れない。
 
 確かめるドライブは、起動方法によって違う。
 
 | 起動方法 | データがある場所 | 暗号化するドライブ |
 | --- | --- | --- |
-| バイナリをホストで直接動かす | 既定は `~/.vulnora/`。設定ファイルの `dataDir` で変えられる。DB は PostgreSQL のデータの場所（README の例では、Docker の名前付きボリューム `vulnora-pgdata-host`） | `dataDir` があるドライブと、PostgreSQL のデータがあるドライブ（Docker なら Docker の仮想ディスクがあるドライブ） |
+| バイナリをホストで直接動かす | 既定は `~/.vulnora/`。設定ファイルの `dataDir` で変えられる。DB は PostgreSQL のデータの場所（[入れ方と起動の詳しい手順](install.md#ソースからビルドする)の例では、Docker の名前付きボリューム `vulnora-pgdata-host`） | `dataDir` があるドライブと、PostgreSQL のデータがあるドライブ（Docker なら Docker の仮想ディスクがあるドライブ） |
 | Docker Compose | 名前付きボリューム `vulnora-data`（ワークスペース）と `vulnora-pgdata`（DB）。Docker Desktop では Docker の仮想ディスクの中にある | Docker の仮想ディスクがあるドライブ（Windows は既定で `%LOCALAPPDATA%\Docker\wsl` の C ドライブ、macOS は `~/Library/Containers/com.docker.docker/Data/vms`） |
 
 Docker Desktop の設定（Resources > Advanced > Disk image location）で仮想ディスクを別のドライブに移しているなら、移した先のドライブも暗号化する。外付けドライブに `dataDir` を置く場合も同じで、BitLocker To Go や FileVault（APFS の暗号化）、LUKS で暗号化しておく。
@@ -75,7 +75,7 @@ Docker Compose で動かす場合、データはアプリのコンテナのユ�
 
 ### バイナリをホストで直接動かしている場合
 
-アプリを止めてから取る。動いたまま取ると、DB とデータ保存先の中身がずれることがある。DB のコマンドは、README の例（PostgreSQL を `vulnora-postgres` というコンテナで動かす）のときのもの。自分で用意した PostgreSQL なら、その接続先に `pg_dump` と `pg_restore` を使う。
+アプリを止めてから取る。動いたまま取ると、DB とデータ保存先の中身がずれることがある。DB のコマンドは、[入れ方と起動の詳しい手順](install.md#ソースからビルドする)の例（PostgreSQL を `vulnora-postgres` というコンテナで動かす）のときのもの。自分で用意した PostgreSQL なら、その接続先に `pg_dump` と `pg_restore` を使う。
 
 ```sh
 # アプリを止めてから実行する。出力先は暗号化したドライブにする
@@ -110,7 +110,7 @@ docker compose -f infra/compose.yaml stop vulnora
 # バックアップを取る。出力先は暗号化したドライブにする
 docker compose -f infra/compose.yaml exec -T postgres pg_dump -U vulnora -Fc vulnora > vulnora-db.dump
 docker run --rm --network none -v vulnora-data:/data:ro \
-  docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb \
+  docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 \
   sh -c 'tar -czf - -C /data --exclude ./trivy-cache --exclude ./intel --exclude ./cli-token --exclude ./setup-code --exclude ./token --exclude ./login-code .' > vulnora-backup.tar.gz
 
 # アプリを起動し直す
@@ -125,7 +125,7 @@ docker compose -f infra/compose.yaml stop vulnora
 docker compose -f infra/compose.yaml exec -T postgres pg_restore -U vulnora -d vulnora --clean --if-exists < vulnora-db.dump
 
 docker run --rm -i --network none -v vulnora-data:/data \
-  docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb \
+  docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 \
   sh -c 'find /data -mindepth 1 -delete && tar -xzf - -C /data && chown -R 65532:65532 /data && chmod 700 /data' < vulnora-backup.tar.gz
 
 # Trivy の脆弱性 DB と、EPSS・KEV のデータを取り直してから起動する。アカウントは DB に入っているので、バックアップを取ったときのメールアドレスとパスワードでログインする

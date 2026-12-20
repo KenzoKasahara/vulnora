@@ -3,6 +3,7 @@ import { PROMPT_FINDING_ANALYSIS, api, type AISettings, type PrioritySettings, t
 import { ErrorBox, Loading, errorMessage, useRole } from "./common";
 import { formatDate, formatPercent } from "./format";
 import { AccountSection } from "./Account";
+import { AuditLogSection } from "./AuditLog";
 import { DataStatusSection } from "./DataStatus";
 import { ExternalAISection } from "./AIPolicy";
 import { Markdown } from "./Markdown";
@@ -25,6 +26,7 @@ const panes: Pane[] = [
   { id: "settings-ai", label: "AI（ローカル LLM）", adminOnly: true },
   { id: "settings-external-ai", label: "AI（外部への送信）", adminOnly: true },
   { id: "settings-prompt", label: "プロンプト", adminOnly: true },
+  { id: "settings-audit", label: "監査ログ", adminOnly: true },
 ];
 
 // Settings は設定の画面。左で選んだ項目だけを右に出す（Issue #230）。
@@ -77,7 +79,7 @@ export function Settings({ onAccountChanged }: { onAccountChanged: () => void })
         <div>
           <p className="eyebrow">Settings</p>
           <h1>設定</h1>
-          <p className="lead">アカウント、利用者、優先度の加点、AI を設定します。</p>
+          <p className="lead">アカウント、利用者、優先度の加点、AI を設定します。管理者は監査ログも見られます。</p>
         </div>
       </header>
       <div className="toc-layout">
@@ -111,7 +113,7 @@ export function Settings({ onAccountChanged }: { onAccountChanged: () => void })
           </ol>
           {!isAdmin && (
             <p className="muted small settings-nav-note">
-              利用者の管理と、優先度の加点、AI（外部への送信を含む）、プロンプトの設定は、管理者だけが変更できます。
+              利用者の管理と、優先度の加点、AI（外部への送信を含む）、プロンプトの設定は、管理者だけが変更できます。監査ログは管理者だけが見られます。
             </p>
           )}
         </nav>
@@ -125,6 +127,7 @@ export function Settings({ onAccountChanged }: { onAccountChanged: () => void })
               {pane("settings-ai", <AIConnection />)}
               {pane("settings-external-ai", <ExternalAISection />)}
               {pane("settings-prompt", <PromptEditor />)}
+              {pane("settings-audit", <AuditLogSection />)}
             </>
           )}
         </div>

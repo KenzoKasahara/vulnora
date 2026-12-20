@@ -27,7 +27,7 @@ type extractStats struct {
 
 // extractor はアーカイブを dest の配下にだけ展開する。
 //
-//   - 絶対パス、".." を含むパス、ドライブ指定、NUL やコロンを含む名前は展開しない
+//   - 絶対パス、".." を含むパス、ドライブ指定、NUL、コロン、制御文字を含む名前は展開しない
 //   - シンボリックリンク、ハードリンク、デバイスなどの特殊ファイルは展開しない（要件定義書 v3「入力値検証」）
 //   - 展開後の合計サイズとファイル数に上限を設け、超えたら中断する。ヘッダーの申告ではなく実際に書いたバイト数で数える
 type extractor struct {
@@ -42,6 +42,11 @@ var errLimit = invalid("展開後のサイズかファイル数が上限（2GB�
 // safeRel はアーカイブ内の名前を検証し、dest からの相対パスを返す。使えない名前なら空文字。
 func safeRel(name string) string {
 	if name == "" || !utf8.ValidString(name) || strings.ContainsAny(name, "\x00:") {
+		return ""
+	}
+	// 制御文字（改行や ESC）を含む名前は、スキャンツールの出力、レポート、ログの行を崩しうるので展開しない。
+	// 制御文字の範囲は、CLI の取り込み（internal/cli の usableName）とそろえる（"\" の扱いはまだ違う）。
+	if strings.ContainsFunc(name, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
 		return ""
 	}
 	n := strings.ReplaceAll(name, "\\", "/")

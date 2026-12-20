@@ -305,23 +305,32 @@ func parseK8s(content string) []k8sObject {
 	return out
 }
 
-func addK8s(g *graph, objects []k8sObject) {
-	workload := func(name string) string { return "k8s:workload:" + name }
-	service := func(name string) string { return "k8s:service:" + name }
+// Kubernetes のマニフェストは、ワークロード、外に開いた Service、Ingress の順に図に足す。
+// Generate は、全ファイルの結果をためないよう、この3つをファイルを読み直しながら順に呼ぶ（Issue #360）。
+func k8sWorkloadKey(name string) string { return "k8s:workload:" + name }
+func k8sServiceKey(name string) string  { return "k8s:service:" + name }
+
+func addK8sWorkloads(g *graph, objects []k8sObject) {
 	for _, o := range objects {
 		if k8sWorkloads[o.kind] {
-			g.add(workload(o.name), o.name, strings.TrimSpace(o.kind+" "+o.image), kindOf(o.image, o.name))
+			g.add(k8sWorkloadKey(o.name), o.name, strings.TrimSpace(o.kind+" "+o.image), kindOf(o.image, o.name))
 		}
 	}
+}
+
+func addK8sServices(g *graph, objects []k8sObject) {
 	for _, o := range objects {
 		if o.kind == "Service" && o.exposed != "" {
-			i := g.add(service(o.name), o.name, "Service "+o.exposed, kindEntry)
+			i := g.add(k8sServiceKey(o.name), o.name, "Service "+o.exposed, kindEntry)
 			if i >= 0 {
 				g.link(g.user(), i, "")
-				g.link(i, g.find(workload(o.name)), "")
+				g.link(i, g.find(k8sWorkloadKey(o.name)), "")
 			}
 		}
 	}
+}
+
+func addK8sIngresses(g *graph, objects []k8sObject) {
 	for _, o := range objects {
 		if o.kind != "Ingress" {
 			continue
@@ -332,10 +341,10 @@ func addK8s(g *graph, objects []k8sObject) {
 		}
 		g.link(g.user(), i, "")
 		for _, b := range o.backends {
-			if to := g.find(service(b)); to >= 0 {
+			if to := g.find(k8sServiceKey(b)); to >= 0 {
 				g.link(i, to, "")
 			} else {
-				g.link(i, g.find(workload(b)), "")
+				g.link(i, g.find(k8sWorkloadKey(b)), "")
 			}
 		}
 	}
@@ -413,22 +422,28 @@ func parseTerraform(content string) []tfResource {
 	return out
 }
 
-func addTerraform(g *graph, resources []tfResource) {
-	key := func(typ, name string) string { return "tf:" + typ + "." + name }
+// Terraform は、先にすべてのリソースを図に足し、そのあとで参照をつなぐ。
+// Generate は、全ファイルの結果をためないよう、この2つをファイルを読み直しながら順に呼ぶ（Issue #360）。
+func tfKey(typ, name string) string { return "tf:" + typ + "." + name }
+
+func addTerraformResources(g *graph, resources []tfResource) {
 	for _, r := range resources {
 		kind, ok := tfKinds[r.typ]
 		if !ok {
 			continue
 		}
-		i := g.add(key(r.typ, r.name), r.name, r.typ, kind)
+		i := g.add(tfKey(r.typ, r.name), r.name, r.typ, kind)
 		if kind == kindEntry && i >= 0 {
 			g.link(g.user(), i, "")
 		}
 	}
+}
+
+func addTerraformRefs(g *graph, resources []tfResource) {
 	for _, r := range resources {
-		from := g.find(key(r.typ, r.name))
+		from := g.find(tfKey(r.typ, r.name))
 		for _, ref := range r.refs {
-			g.link(from, g.find(key(ref[0], ref[1])), "")
+			g.link(from, g.find(tfKey(ref[0], ref[1])), "")
 		}
 	}
 }

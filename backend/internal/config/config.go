@@ -39,7 +39,16 @@ type Config struct {
 	DatabaseURLFile string `json:"databaseURLFile"`
 	// LegacyDatabase は、前の版の database（sqlite か postgres）。使わない。sqlite のままの設定を止めるためだけに読む。
 	LegacyDatabase string `json:"database"`
+	// LogFormat はアプリケーションログの形式（Issue #329）。空か text ならテキスト、json なら1行1つの JSON（JSONL）。
+	// 出力先はどちらも標準エラー出力で、集めるのは動かす側に任せる。
+	LogFormat string `json:"logFormat"`
 }
+
+// アプリケーションログの形式（Issue #329）。
+const (
+	LogFormatText = "text"
+	LogFormatJSON = "json"
+)
 
 // 提供の形（Issue #88）。
 const (
@@ -165,6 +174,11 @@ func (c Config) Validate() error {
 	}
 	if c.DataVolume != "" && !volumeName.MatchString(c.DataVolume) {
 		return errors.New("dataVolume の名前が不正です")
+	}
+	switch c.LogFormat {
+	case "", LogFormatText, LogFormatJSON:
+	default:
+		return errors.New("logFormat は text か json にしてください")
 	}
 	return nil
 }

@@ -33,6 +33,9 @@ const (
 	openAIBaseURL    = "https://api.openai.com/v1"
 	anthropicBaseURL = "https://api.anthropic.com/v1"
 	// anthropicVersion は Anthropic の API の版（anthropic-version ヘッダー）。
+	// 2026-12-05 に公式の文書（https://platform.claude.com/docs/en/api/versioning）で、最新の版であることを確かめた（Issue #367）。
+	// 同じ文書のとおり、この版では temperature、top_p、top_k を送ると 400 になる。temperature を送らないことは
+	// TestAnthropicProvider で確かめている。top_p と top_k は、要求の型（anthropicRequest）に項目が無いので送らない。
 	anthropicVersion = "2026-10-21"
 	// externalTimeout は外部 AI の1回の問い合わせの上限。
 	externalTimeout = 3 * time.Minute

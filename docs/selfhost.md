@@ -1,18 +1,10 @@
 # セルフホストで動かす
 
-vulnora を自分のサーバーで動かし、複数人がブラウザからログインして使うための手順です（②セルフホスト）。1人で自分の PC で使う場合（①ローカル）は、この手順は要りません。README の「[入れ方と起動](../README.md#入れ方と起動)」を見てください。
+vulnora を自分のサーバーで動かし、複数人がブラウザからログインして使うための手順です（②セルフホスト）。1人で自分の PC で使う場合（①ローカル）は、この手順は要りません。README の「[はじめかた](../README.md#はじめかた)」を見てください。
 
 ## 全体の形
 
-```mermaid
-flowchart LR
-    B["利用者のブラウザ<br/>CLI"] -- "https://vulnora.example.com" --> P["リバースプロキシ<br/>（TLS を終端）"]
-    P -- "http://127.0.0.1:8765<br/>Host はそのまま" --> V["vulnora<br/>mode=selfhost"]
-    V --> D[("PostgreSQL")]
-    V --> F["データ保存先<br/>（ワークスペース）"]
-    V --> K["Docker<br/>（スキャン）"]
-    M["監視"] -- "GET /healthz" --> V
-```
+![セルフホストの全体の形: 利用者のブラウザと CLI は、https でリバースプロキシにつながる。リバースプロキシは TLS を終端し、Host を変えずに 127.0.0.1:8765 の vulnora に渡す。vulnora は PostgreSQL、データ保存先、Docker を使う。監視は GET /healthz を見る](images/selfhost-overview.svg)
 
 | 項目 | 内容 |
 | --- | --- |
@@ -59,6 +51,7 @@ sudo chown vulnora /etc/vulnora/secret-key && sudo chmod 600 /etc/vulnora/secret
 | `listenAddr` | 待ち受けるアドレス（IP アドレス）。リバースプロキシが同じサーバーにあるなら `127.0.0.1` にしてください |
 | `dataDir` | データ保存先。サーバーを動かすユーザーだけが読み書きできるようにします |
 | `databaseURLFile` | DB（PostgreSQL）の接続先を書いたファイル。環境変数 `VULNORA_DATABASE_URL` でも渡せます（こちらが優先）。用意のしかたは8章 |
+| `logFormat` | アプリのログの形式。`text`（省略時）か `json`（1行1つの JSON）。ログは標準エラー出力に出すので、docker や journald で集めて残してください。ログを集めて検索するなら `json` が便利です |
 
 設定ファイルの場所は `-config` か環境変数 `VULNORA_CONFIG` で渡します。
 
@@ -139,7 +132,7 @@ docker compose -f infra/compose.yaml -f infra/compose.selfhost.yaml up -d --buil
 docker compose -f infra/compose.yaml -f infra/compose.selfhost.yaml run --rm vulnora update-db
 ```
 
-手元でビルドせずに、リリースの配布イメージ（ghcr.io）を使うこともできます。`VULNORA_IMAGE` に版と digest を付けたイメージを指定し、`cosign verify` で署名を確かめます。確かめられたときだけ `pull` して、`--build` の代わりに `--no-build` で起動します。`VULNORA_IMAGE` は、`docker compose` を実行するたびに要ります（README の「Docker で起動する」）。
+手元でビルドせずに、リリースの配布イメージ（ghcr.io）を使うこともできます。`VULNORA_IMAGE` に版と digest を付けたイメージを指定し、`cosign verify` で署名を確かめます。確かめられたときだけ `pull` して、`--build` の代わりに `--no-build` で起動します。`VULNORA_IMAGE` は、`docker compose` を実行するたびに要ります（[入れ方と起動の詳しい手順](install.md#配布イメージghcrioで起動する)）。
 
 ```sh
 export VULNORA_IMAGE='ghcr.io/kenzokasahara/vulnora:v1.2.3@sha256:<リリースのページの digest>'

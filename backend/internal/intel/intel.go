@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -130,15 +131,74 @@ func Lookup(dir string, cves []string) (map[string]Entry, error) {
 }
 
 // GetStatus は dir にあるデータの状態を返す。読めないファイルは未取得として扱う。
+//
+// KEV の JSON（約 2MB）を呼ぶたびに読み直さないよう、最後に読んだ結果を、2つのファイルの更新日時と大きさを鍵にして持つ（Issue #374）。
+// update-db は別のプロセスで動き、ファイルを名前の変更で置き換えるので、鍵が変われば読み直す。
 func GetStatus(dir string) Status {
+	key := statusKey{dir: dir, epss: stampOf(filepath.Join(dir, epssFile)), kev: stampOf(filepath.Join(dir, kevFile))}
+	statusCache.mu.Lock()
+	defer statusCache.mu.Unlock()
+	if statusCache.ok && statusCache.key == key {
+		return statusCache.st.clone()
+	}
 	var st Status
+	// ファイルがあるのに読めなかったとき（ほかのプログラムが一時的に開いている、壊れているなど）は、結果を持たない。
+	// 次の呼び出しで読み直す（持つと、ファイルが変わるまで「未取得」を返し続けるため）。
+	complete := true
 	if date, err := readEPSSDate(filepath.Join(dir, epssFile)); err == nil {
 		st.EPSSDate, st.EPSSFetchedAt = date, modTime(filepath.Join(dir, epssFile))
+	} else if key.epss.exists {
+		complete = false
 	}
 	if k, err := readKEV(filepath.Join(dir, kevFile)); err == nil && k.CatalogVersion != "" {
 		st.KEVVersion, st.KEVFetchedAt = k.CatalogVersion, modTime(filepath.Join(dir, kevFile))
+	} else if key.kev.exists {
+		complete = false
 	}
-	return st
+	if complete {
+		statusCache.key, statusCache.st, statusCache.ok = key, st, true
+	}
+	return st.clone()
+}
+
+// fileStamp は、ファイルが変わったかを見分けるための更新日時と大きさ。無いファイルは exists が false。
+type fileStamp struct {
+	exists bool
+	size   int64
+	mod    time.Time
+}
+
+type statusKey struct {
+	dir       string
+	epss, kev fileStamp
+}
+
+var statusCache struct {
+	mu  sync.Mutex
+	ok  bool
+	key statusKey
+	st  Status
+}
+
+func stampOf(path string) fileStamp {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return fileStamp{}
+	}
+	return fileStamp{exists: true, size: fi.Size(), mod: fi.ModTime()}
+}
+
+// clone は、時刻のポインタを写した Status を返す（呼び出し側が書き換えても、持っている結果に響かないように）。
+func (s Status) clone() Status {
+	if s.EPSSFetchedAt != nil {
+		t := *s.EPSSFetchedAt
+		s.EPSSFetchedAt = &t
+	}
+	if s.KEVFetchedAt != nil {
+		t := *s.KEVFetchedAt
+		s.KEVFetchedAt = &t
+	}
+	return s
 }
 
 func modTime(path string) *time.Time {

@@ -5,12 +5,12 @@
 #
 # PostgreSQL はテスト専用で、データは tmpfs に置き、ポートは公開しない。ネットワークは外に出られない（internal）。
 # 外に届かないテスト専用の DB なので、パスワードは使わず trust で接続する（秘密情報をファイルに書かないため）。
-# イメージはタグと digest で固定する。18.7 は公開から7日たっていなかったため 18.6 にした（確認日 2026-11-13）。
+# イメージはタグと digest で固定する。確認日 2026-12-18（18.6 から 18.7 に更新。#432）。
 name: vulnora-test
 
 services:
   postgres:
-    image: postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     environment:
       POSTGRES_USER: vulnora
       POSTGRES_DB: vulnora_test

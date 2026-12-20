@@ -125,6 +125,7 @@ func TestRolesOnEveryRoute(t *testing.T) {
 		"DELETE /api/settings/ai/external/api-key/{provider}",
 		"DELETE /api/users/{userId}",
 		"DELETE /api/users/{userId}/totp",
+		"GET /api/audit-logs",
 		"GET /api/users",
 		"POST /api/prompts/{name}",
 		"POST /api/users",
@@ -326,6 +327,17 @@ func TestUserManagement(t *testing.T) {
 	if w := do(t, h, http.MethodGet, "/api/me", nil, withCookie(c)); !strings.Contains(w.Body.String(), `"mustChangePassword":true`) {
 		t.Fatalf("再設定のあとに変更を求められない: %s", w.Body)
 	}
+	// API トークンは再設定でも消さない（2026-12-06 の利用者の決定。#356）。本人が新しいパスワードを決めるまでは止まり、決めると使える。
+	if w := do(t, h, http.MethodGet, "/api/projects", nil, withBearer(mikaToken)); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "password_change_required") {
+		t.Fatalf("再設定のあと、変更の前に API トークンが使える: %d %s", w.Code, w.Body)
+	}
+	b, _ = json.Marshal(map[string]string{"currentPassword": reset.TemporaryPassword, "newPassword": testPassword2})
+	if w := do(t, h, http.MethodPut, "/api/me/password", strings.NewReader(string(b)), browser(withCookie(c))...); w.Code != http.StatusNoContent {
+		t.Fatalf("再設定のあとのパスワードの変更: %d %s", w.Code, w.Body)
+	}
+	if w := do(t, h, http.MethodGet, "/api/projects", nil, withBearer(mikaToken)); w.Code != http.StatusOK {
+		t.Fatalf("パスワードを決めたあとも API トークンが使えない: %d %s", w.Code, w.Body)
+	}
 
 	// ほかの組織の利用者には届かない。
 	org2, err := s.Store.CreateOrganization(t.Context(), "other")
@@ -351,7 +363,7 @@ func TestUserManagement(t *testing.T) {
 	if code, _, body := call(http.MethodDelete, path, "", admin); code != http.StatusNoContent {
 		t.Fatalf("削除: %d %s", code, body)
 	}
-	if alive(c) || loginCode("mika@example.com", reset.TemporaryPassword) != http.StatusUnauthorized {
+	if alive(c) || loginCode("mika@example.com", testPassword2) != http.StatusUnauthorized {
 		t.Fatal("消した利用者が使える")
 	}
 	if w := do(t, h, http.MethodGet, "/api/projects", nil, withBearer(mikaToken)); w.Code != http.StatusUnauthorized {

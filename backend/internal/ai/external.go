@@ -365,6 +365,9 @@ func (a *Analyzer) executeExternal(ctx, jctx context.Context, id int64) {
 		return
 	}
 	log = log.With("transmissionId", t.ID)
+	// 送るときに入力した API キー（メモリにだけ置いた）は、最初に取り出して消す。
+	// あとの確かめで止まっても、メモリに残さない（Issue #366）。
+	oneTimeKey := a.takeOneTimeKey(t.ID)
 	fail := func(msg string, res Response) {
 		if err := a.Store.FailAnalysis(ctx, id, msg, res.InputTokens, res.OutputTokens); err != nil {
 			log.Error("fail analysis", "err", err)
@@ -399,8 +402,8 @@ func (a *Analyzer) executeExternal(ctx, jctx context.Context, id int64) {
 		stop(err)
 		return
 	}
-	// API キーは、送るときに入力したもの（メモリにだけ置いた）か、保存したもの。
-	key := a.takeOneTimeKey(t.ID)
+	// API キーは、送るときに入力したもの（最初に取り出した）か、保存したもの。
+	key := oneTimeKey
 	if key == "" {
 		key = a.savedAPIKey(t.Provider)
 	}

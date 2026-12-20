@@ -57,7 +57,7 @@ func TestCandidateKeyIgnoresSecret(t *testing.T) {
 	keyOf := func(password string) string {
 		t.Helper()
 		root := writeTree(t, map[string]string{"u1/arch.mmd": "flowchart LR\n  b[db password=" + password + "]"})
-		items, err := FindCandidates(root)
+		items, err := FindCandidates(t.Context(), root)
 		if err != nil || len(items) != 1 {
 			t.Fatalf("items = %v, err = %v", items, err)
 		}
@@ -65,5 +65,38 @@ func TestCandidateKeyIgnoresSecret(t *testing.T) {
 	}
 	if a, b := keyOf("not-a-real-password-1234"), keyOf("another-fake-value-5678"); a != b {
 		t.Fatalf("値で key が変わった: %s %s", a, b)
+	}
+}
+
+// 候補は伏せたあとの図を返す（Issue #412）。呼び出し側（サーバーのキャッシュ）が生値を持たないように。
+// 保存のときにもう一度 Mask と Normalize をかけても、同じ図になる（保存される図は、この変更の前と変わらない）。
+func TestFindCandidatesReturnsMasked(t *testing.T) {
+	const raw = "flowchart LR\n  a[\"api " + fakeGHToken + "\"] --> b[db password=not-a-real-password-1234]\n  c[https://bob:pa(ss1234@example.com]"
+	root := writeTree(t, map[string]string{
+		"u1/arch.mmd":  raw,
+		"u1/README.md": "# 構成\n\n```mermaid\n" + raw + "\n```\n",
+	})
+	items, err := FindCandidates(t.Context(), root)
+	if err != nil || len(items) != 2 {
+		t.Fatalf("items = %v, err = %v", items, err)
+	}
+	for _, c := range items {
+		for _, bad := range []string{fakeGHToken, "not-a-real", "bob", "ss1234"} {
+			if strings.Contains(c.Mermaid, bad) {
+				t.Fatalf("%s: %q が残っている:\n%s", c.Path, bad, c.Mermaid)
+			}
+		}
+		normalized, err := Normalize(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := Mask(normalized); c.Mermaid != want {
+			t.Fatalf("%s: 一覧に出していた図と違う:\n%s\n%s", c.Path, c.Mermaid, want)
+		}
+		// saveDiagram と同じ処理をもう一度かけても変わらない。
+		saved, err := Normalize(Mask(c.Mermaid))
+		if err != nil || saved != c.Mermaid {
+			t.Fatalf("%s: 保存で変わった: %v\n%s\n%s", c.Path, err, c.Mermaid, saved)
+		}
 	}
 }

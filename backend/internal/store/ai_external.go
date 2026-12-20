@@ -176,7 +176,20 @@ func scanTransmission(sc interface{ Scan(...any) error }) (Transmission, error) 
 }
 
 // CreateTransmission は、プレビューを作った記録を previewed で残す。
+// ProjectID が検出結果のプロジェクトと違えば ErrProjectMismatch、検出結果が無ければ ErrNotFound で、何も保存しない（Issue #321）。
+// 送信ログの project_id は、確認のとき（ConfirmExternal）に ai_analyses へ写る。
 func (s *Store) CreateTransmission(ctx context.Context, in NewTransmission) (Transmission, error) {
+	var findingProject int64
+	err := s.db.QueryRowContext(ctx, `SELECT project_id FROM findings WHERE id = ?`, in.FindingID).Scan(&findingProject)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Transmission{}, ErrNotFound
+	}
+	if err != nil {
+		return Transmission{}, err
+	}
+	if findingProject != in.ProjectID {
+		return Transmission{}, ErrProjectMismatch
+	}
 	now := s.ts()
 	row := s.db.QueryRowContext(ctx, `INSERT INTO ai_transmissions (project_id, finding_id, prompt_id, user_id, provider, model, classification, send_level, status,
 		payload_sha256, payload_bytes, estimated_tokens, expires_at, created_at, updated_at)

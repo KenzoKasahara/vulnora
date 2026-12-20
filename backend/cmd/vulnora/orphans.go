@@ -42,6 +42,6 @@ func checkOrphanProjectDirs(ctx context.Context, st *store.Store, ws *workspace.
 	}
 	return fmt.Errorf("データ保存先に、DB に無いプロジェクトのフォルダーが残っています: %s（%s の下）。"+
 		"前の版のデータか、削除の途中で残ったものです。新しいプロジェクトと番号がぶつかり、古いファイルがスキャンに混ざるため起動しません。"+
-		"要るものは別の場所に移し、要らなければ消してから起動し直してください（README「前の版から」）",
+		"要るものは別の場所に移し、要らなければ消してから起動し直してください（docs/usage.md「以前の版から更新したとき」）",
 		strings.Join(names, ", "), filepath.Join(ws.Root, "projects"))
 }

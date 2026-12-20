@@ -38,6 +38,11 @@ func TestLoadValidate(t *testing.T) {
 		{"前の版の database=postgres は読み流す", `{"database":"postgres"}`, true},
 		{"database=sqlite は止める（#142）", `{"database":"sqlite"}`, false},
 		{"不明な database", `{"database":"mysql"}`, false},
+		// ログの形式（Issue #329）
+		{"logFormat=text", `{"logFormat":"text"}`, true},
+		{"logFormat=json", `{"logFormat":"json"}`, true},
+		{"logFormat は大文字を受け付けない", `{"logFormat":"JSON"}`, false},
+		{"不明な logFormat", `{"logFormat":"jsonl"}`, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -62,15 +62,12 @@ type judgeState struct {
 // buildJudgeRequest は判定の問い合わせを組み立てる。文字列はマスクしてから入れる。
 // 戻り値の components は、部品の質問の選択肢（c0、c1、…）に対応する部品の呼び名。構成図から部品を読めなければ空で、部品の質問はしない。
 func buildJudgeRequest(model string, d store.Diagram, f store.Finding) (DecisionRequest, []string) {
+	finding := maskFinding(f) // 文字列の欄はすべて伏せる（Issue #355）
+	finding.Message = truncateRunes(finding.Message, maxJudgeMessageRunes)
 	state := judgeState{
 		Diagram:         MaskText(d.Mermaid),
 		DiagramInferred: d.Inferred,
-		Finding: findingInput{
-			Tool: f.Tool, Category: f.Category, RuleID: MaskText(f.RuleID), Title: MaskText(f.Title),
-			Message:  truncateRunes(MaskText(f.Message), maxJudgeMessageRunes),
-			Severity: f.Severity, FilePath: f.FilePath, StartLine: f.StartLine, EndLine: f.EndLine,
-			PackageName: f.PackageName, InstalledVersion: f.InstalledVersion, FixedVersion: f.FixedVersion, CVEID: f.CVEID,
-		},
+		Finding:         finding,
 	}
 	questions := map[string]Question{
 		questionExposure: {Type: QuestionChoice, Instructions: instructExposure, Criteria: map[string]*string{

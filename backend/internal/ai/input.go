@@ -69,14 +69,20 @@ const docsPreamble = `documents は、利用者が登録した参考文書（仕
 
 `
 
+// maskFinding は、AI に渡す検出結果を、文字列の欄をすべて伏せて作る。パスやパッケージ名も、取り込んだ内容から来るため
+// （Issue #355）。解析（buildUserMessage）と判定（buildJudgeRequest）の両方で使い、伏せる欄をそろえる。
+func maskFinding(f store.Finding) findingInput {
+	return findingInput{
+		Tool: MaskText(f.Tool), Category: MaskText(f.Category), RuleID: MaskText(f.RuleID), Title: MaskText(f.Title), Message: MaskText(f.Message),
+		Severity: MaskText(f.Severity), FilePath: MaskText(f.FilePath), StartLine: f.StartLine, EndLine: f.EndLine,
+		PackageName: MaskText(f.PackageName), InstalledVersion: MaskText(f.InstalledVersion), FixedVersion: MaskText(f.FixedVersion), CVEID: MaskText(f.CVEID),
+	}
+}
+
 // buildUserMessage は AI に渡すデータを組み立てる。文字列はすべてマスクしてから入れる。
 func buildUserMessage(f store.Finding, snip *Snippet, docs []docInput) (string, error) {
 	in := userInput{
-		Finding: findingInput{
-			Tool: f.Tool, Category: f.Category, RuleID: MaskText(f.RuleID), Title: MaskText(f.Title), Message: MaskText(f.Message),
-			Severity: f.Severity, FilePath: f.FilePath, StartLine: f.StartLine, EndLine: f.EndLine,
-			PackageName: f.PackageName, InstalledVersion: f.InstalledVersion, FixedVersion: f.FixedVersion, CVEID: f.CVEID,
-		},
+		Finding:   maskFinding(f),
 		Code:      snip,
 		Documents: docs,
 	}
@@ -172,7 +178,8 @@ func readLines(sourceDir, filePath string, from, to, mustReach int, secrets []st
 	for i := range lines {
 		lines[i] = truncateRunes(lines[i], maxLineRunes)
 	}
-	return &Snippet{FilePath: filePath, StartLine: from, Lines: lines}, nil
+	// パスも伏せる（Issue #355）。AI が返す根拠のパスは、この伏せたパスと突き合わせる（output.go）。
+	return &Snippet{FilePath: MaskText(filePath), StartLine: from, Lines: lines}, nil
 }
 
 func truncateRunes(s string, n int) string {

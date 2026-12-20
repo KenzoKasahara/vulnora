@@ -12,7 +12,8 @@ export function AccountSection({ onChanged }: { onChanged: () => void }) {
       <LoginInfo />
       <h2>パスワード</h2>
       <p className="muted small">
-        変更すると、この画面以外のログイン（ほかの端末やブラウザ）は切れます。API トークンは、そのまま使えます。
+        変更すると、この画面以外のログイン（ほかの端末やブラウザ）は切れます。API
+        トークンは、そのまま使えます。漏れたおそれのあるトークンは、下の「API トークン」で失効させてください。
       </p>
       <PasswordForm />
       <TotpSection onChanged={onChanged} />

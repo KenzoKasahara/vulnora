@@ -217,15 +217,6 @@ func (s *Store) DeleteUpload(ctx context.Context, projectID, uploadID int64) (Up
 	return u, nil
 }
 
-// AddAuditLog は監査ログを1件残す。detail にシークレットや顧客コードを入れないこと。
-// 誰の操作かは ctx（WithActor）から取る。
-func (s *Store) AddAuditLog(ctx context.Context, action, targetType string, targetID int64, detail string) error {
-	now := s.ts()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO audit_logs (action, target_type, target_id, detail, user_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		action, targetType, targetID, detail, actorID(ctx), now, now)
-	return err
-}
-
 // ScanScope はプロジェクトのスキャンの条件（internal/scanscope の JSON。空なら条件なし）を返す（Issue #248）。
 func (s *Store) ScanScope(ctx context.Context, projectID int64) (string, error) {
 	var raw string

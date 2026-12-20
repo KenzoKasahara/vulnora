@@ -34,7 +34,7 @@ func TestGenerateMasksLabels(t *testing.T) {
 	root := writeTree(t, map[string]string{
 		"u1/compose.yaml": "services:\n  web:\n    image: registry.example.com/" + strings.Repeat("a", 20) + "/" + fakeGHToken + "\n",
 	})
-	got, err := Generate(root)
+	got, err := Generate(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}

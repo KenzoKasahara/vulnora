@@ -22,6 +22,10 @@ var migrationFS embed.FS
 // ErrNotFound は対象のレコードが無いことを表す。
 var ErrNotFound = errors.New("not found")
 
+// ErrProjectMismatch は、渡されたプロジェクトの番号が、親の行（スキャン、検出結果）のプロジェクトと違うことを表す（Issue #321）。
+// 呼び出し側の不具合で、ほかのプロジェクトの行とつながらないように、何も保存せずに返す。
+var ErrProjectMismatch = errors.New("project mismatch")
+
 // Store は DB へのアクセスをまとめる。
 type Store struct {
 	db  *sql.DB

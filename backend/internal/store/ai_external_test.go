@@ -11,7 +11,20 @@ import (
 func TestExternalUsageSince(t *testing.T) {
 	ctx := context.Background()
 	s := openTest(t)
-	if _, err := s.CreateProject(ctx, DefaultOrganizationID, ProjectInput{Name: "p"}); err != nil {
+	p, err := s.CreateProject(ctx, DefaultOrganizationID, ProjectInput{Name: "p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 送信ログは、実在する検出結果に対して作る（Issue #321）
+	runID, err := s.CreateScanRun(ctx, p.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.InsertFindings(ctx, []Finding{{ScanRunID: runID, ProjectID: p.ID, Tool: "semgrep", Category: "sast", RuleID: "r", Title: "t", Severity: "high", Priority: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	var findingID int64
+	if err := s.db.QueryRowContext(ctx, `SELECT id FROM findings WHERE scan_run_id = ?`, runID).Scan(&findingID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.EnsurePrompt(ctx, "finding_analysis", "sys"); err != nil {
@@ -37,7 +50,7 @@ func TestExternalUsageSince(t *testing.T) {
 		{TransmissionFailed, "", 0},
 	}
 	for _, r := range rows {
-		tr, err := s.CreateTransmission(ctx, NewTransmission{ProjectID: 1, FindingID: 1, PromptID: prompt.ID, UserID: 1,
+		tr, err := s.CreateTransmission(ctx, NewTransmission{ProjectID: p.ID, FindingID: findingID, PromptID: prompt.ID, UserID: 1,
 			Provider: "openai", Model: "m", Classification: ClassC1, SendLevel: LevelSnippet, ExpiresAt: since})
 		if err != nil {
 			t.Fatal(err)

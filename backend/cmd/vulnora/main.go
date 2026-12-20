@@ -63,9 +63,17 @@ func main() {
 	os.Exit(run())
 }
 
+// newLogger は設定の logFormat に合わせたロガーを返す（Issue #329）。json は1行1つの JSON（JSONL）、それ以外はテキスト。
+// 値は config.Validate で確かめてあるので、ここでは json かどうかだけを見る。
+func newLogger(w io.Writer, format string) *slog.Logger {
+	if format == config.LogFormatJSON {
+		return slog.New(slog.NewJSONHandler(w, nil))
+	}
+	return slog.New(slog.NewTextHandler(w, nil))
+}
+
 // run はコマンドを実行して終了コードを返す。scan -wait と retry -wait は、スキャンの結果に応じた終了コードを返す（internal/cli）。
 func run() int {
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	cmd := "serve"
 	args := os.Args[1:]
 	if len(args) > 0 && slices.Contains(commands, args[0]) {
@@ -133,6 +141,9 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "設定を読めません:", err)
 		return cli.ExitError
 	}
+	// 既定のロガーにも入れ、slog の既定のロガーや標準の log を使う箇所も、同じ形式で出るようにする（Issue #329）。
+	log := newLogger(os.Stderr, cfg.LogFormat)
+	slog.SetDefault(log)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -486,7 +497,10 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       60 * time.Second,
-		// アップロードは最大 2GB のため ReadTimeout は設けない。
+		// アップロードは最大 2GB のため ReadTimeout は設けない。本文を読む時間の上限は、経路ごとに server.bodyReadDeadline で付ける（Issue #362）。
+		// net/http 自身のエラー（ハンドラーの panic など）を、同じ形式の ERROR で出す。
+		// 指定しないと標準の log に書かれ、SetDefault のあとは INFO になる（Issue #329）。
+		ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelError),
 	}
 
 	workerCtx, cancelWorker := context.WithCancel(ctx)

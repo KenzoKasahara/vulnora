@@ -111,13 +111,13 @@ func (r depRule) match(tokens map[string]bool) bool {
 
 // addSource は依存関係のファイルから、アプリと、使っている DB や外部のサービスを拾う。
 // 依存ライブラリの名前から決まった規則で推定するだけで、ソースコードは解釈しない。
-func addSource(g *graph, t *tree) {
+func addSource(g *graph, t *tree, read func(string) (string, bool)) {
 	files := t.deps
 	if len(files) > maxDepFiles {
 		files = files[:maxDepFiles]
 	}
 	for _, p := range files {
-		body, ok := t.read(p)
+		body, ok := read(p)
 		if !ok {
 			continue
 		}

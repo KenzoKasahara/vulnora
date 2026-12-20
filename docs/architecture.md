@@ -12,47 +12,7 @@
 
 アプリ本体は Go の単一バイナリで、画面（React のビルド成果物）もこの中に埋め込んである。スキャンツールは本体に同梱せず、Docker のコンテナとして毎回起動して使い捨てる。
 
-```mermaid
-flowchart LR
-    subgraph PC["利用者の PC"]
-        B["ブラウザ<br/>http://127.0.0.1:8765"]
-
-        subgraph APP["vulnora（Go の単一バイナリ）"]
-            WEB["画面<br/>React（embed で埋め込み）"]
-            API["API<br/>net/http + 認証ミドルウェア"]
-            SW["スキャンのワーカー<br/>同時実行1"]
-            AW["AI 解析のワーカー<br/>同時実行1"]
-        end
-
-        DB[("PostgreSQL<br/>Docker Compose に同梱")]
-
-        subgraph DATA["データ保存先 ~/.vulnora/"]
-            WS["ワークスペース<br/>アップロード、展開済みソース、生出力"]
-        end
-
-        subgraph DOCKER["Docker"]
-            T1["Semgrep"]
-            T2["Trivy"]
-            T3["Checkov"]
-            T4["Gitleaks"]
-        end
-
-        LLM["ローカル LLM<br/>Ollama など（OpenAI 互換 API）"]
-    end
-
-    EXT["外部 AI<br/>OpenAI、Anthropic"]
-
-    B -->|"Cookie のセッション"| API
-    B --> WEB
-    API --> DB
-    API --> WS
-    SW -->|"docker create / start"| DOCKER
-    DOCKER -->|"読み取り専用でソースを読む<br/>結果を JSON で書く"| WS
-    SW --> DB
-    AW -->|"127.0.0.1 だけ"| LLM
-    AW -.->|"管理者が有効にし、<br/>利用者が確認したものだけ"| EXT
-    AW --> DB
-```
+![全体の構成（①ローカル）: 利用者の PC の中で、ブラウザが 127.0.0.1 の vulnora（画面、API、スキャンのワーカー、AI 解析のワーカー）につながる。vulnora は PostgreSQL とデータ保存先を読み書きし、スキャンのワーカーは Docker でスキャンツールのコンテナを起動し、AI 解析のワーカーはローカル LLM に問い合わせる。PC の外に出るのは、管理者が有効にし、利用者が確認した外部 AI への送信だけ](images/architecture-overview.svg)
 
 図は①ローカル。②セルフホストでは、ブラウザとの間にリバースプロキシが入る（下の「セルフホスト」）。ポイントは3つある。
 
@@ -66,16 +26,16 @@ flowchart LR
 
 | 区分 | 使っているもの | 版 | 選んだ理由 |
 | --- | --- | --- | --- |
-| バックエンドの言語 | Go | 1.27.3 | 単一バイナリで3OSに配れる。子プロセスのタイムアウトやキャンセルを書きやすい |
+| バックエンドの言語 | Go | 1.27.5 | 単一バイナリで3OSに配れる。子プロセスのタイムアウトやキャンセルを書きやすい |
 | HTTP サーバー | 標準の `net/http` | Go に同梱 | Go 1.22 以降はメソッドとパスパラメータのルーティングが標準でできるので、フレームワークを足していない |
-| DB | PostgreSQL（ドライバは `github.com/jackc/pgx/v5`） | 18.6、v5.12.0 | 2026-11-16 に SQLite をやめて PostgreSQL だけにした。SQLite と2本立てで、マイグレーションとテストを両方に保つ手間を省くため。ドライバは cgo 不要の純 Go 実装なのでクロスコンパイルが楽 |
+| DB | PostgreSQL（ドライバは `github.com/jackc/pgx/v5`） | 18.7、v5.12.0 | 2026-11-16 に SQLite をやめて PostgreSQL だけにした。SQLite と2本立てで、マイグレーションとテストを両方に保つ手間を省くため。ドライバは cgo 不要の純 Go 実装なのでクロスコンパイルが楽 |
 | DB アクセス | `database/sql` を直接使う | Go に同梱 | ORM は使わず、プレースホルダ付きの SQL を書く |
 | ログ | `log/slog` | Go に同梱 | リクエスト ID とスキャン実行 ID を付ける。外部の監視サービスには送らない |
 | フロントエンドの言語 | TypeScript | 7.0.2 | 検出結果の絞り込みや詳細表示など、画面の状態が多い |
 | UI ライブラリ | React | 19.3.0 | 画面は5つとログインだけなので、ルーティングライブラリも状態管理ライブラリも入れていない |
 | 図の描画 | Mermaid | 12.3.0 | システム構成図を画面で図として表示する。大きいので、図を表示するときにだけ読み込む |
-| ビルドツール | Vite | 8.3.3 | 静的ファイルを `backend/internal/web/dist/app/` に出力し、Go の `embed` でバイナリに埋め込む |
-| ビルド時のランタイム | Node.js | 24.21.0 | 画面のビルドにだけ使う。実行時には要らない |
+| ビルドツール | Vite | 8.3.8 | 静的ファイルを `backend/internal/web/dist/app/` に出力し、Go の `embed` でバイナリに埋め込む |
+| ビルド時のランタイム | Node.js | 24.24.0 | 画面のビルドにだけ使う。実行時には要らない |
 | 画面のリンターとフォーマッター | Biome | 2.6.5 | `frontend/biome.jsonc`。typescript-eslint が TypeScript 7 に対応していないため |
 | 画面のテスト | Vitest、Testing Library、jsdom | 5.1.0 | 関数と、ログイン、ロールによる出し分け、取り込んだ内容を HTML にしないことを試す |
 
@@ -98,9 +58,9 @@ flowchart LR
 
 | 種別 | ツール | 版 | 何を見るか | 主な指定 |
 | --- | --- | --- | --- | --- |
-| SAST | Semgrep | 1.179.0 | ソースコードの危ない書き方 | 同梱の最小ルール（`rules/semgrep/vulnora.yaml`）だけを使い、レジストリからは取らない |
-| SCA | Trivy | 0.75.0 | 依存ライブラリの既知の脆弱性（CVE） | `--offline-scan`。脆弱性 DB は `update-db` で事前に取得したものを使う |
-| IaC | Checkov | 3.3.23 | Terraform、Kubernetes、Dockerfile、GitHub Actions などの設定ミス | 外部コマンドを動かす helm、kustomize は対象から外す |
+| SAST | Semgrep | 1.189.0 | ソースコードの危ない書き方 | 同梱の最小ルール（`rules/semgrep/vulnora.yaml`）だけを使い、レジストリからは取らない |
+| SCA | Trivy | 0.77.0 | 依存ライブラリの既知の脆弱性（CVE） | `--offline-scan`。脆弱性 DB は `update-db` で事前に取得したものを使う |
+| IaC | Checkov | 3.4.14 | Terraform、Kubernetes、Dockerfile、GitHub Actions などの設定ミス | 外部コマンドを動かす helm、kustomize は対象から外す |
 | Secrets | Gitleaks | 8.30.1 | コードに書かれた API キーやパスワード | `--redact` で、生出力にもシークレットの値を残さない |
 
 SAST は、Semgrep のフォークである Opengrep への移行を今後検討する。2026-11-11 の PoC では、同じルールで検出結果が一致したが、公式のコンテナイメージが無いため当面は見送った。
@@ -126,7 +86,7 @@ SAST は、Semgrep のフォークである Opengrep への移行を今後検討
 | リント | golangci-lint（`backend/.golangci.yml`） | v2.14.0 |
 | テスト | `go test`（テーブル駆動。DB を使うテストは `infra/compose.test.yaml` のテスト専用の PostgreSQL で、テストごとに schema を分ける） | Go に同梱 |
 | アプリのコンテナイメージ | distroless（`gcr.io/distroless/static-debian12:nonroot`） | digest 固定 |
-| コンテナからの Docker 操作 | docker CLI（静的リンクのバイナリだけを取り出して同梱）。ライセンスの一覧は、同じ版の docker/cli のソースから作る | 29.9.2 |
+| コンテナからの Docker 操作 | docker CLI（静的リンクのバイナリだけを取り出して同梱）。ライセンスの一覧は、同じ版の docker/cli のソースから作る | 29.10.2 |
 | Docker API の中継 | tecnativa/docker-socket-proxy | v0.5.0 |
 
 | 区分 | 仕組み |
@@ -140,32 +100,7 @@ SAST は、Semgrep のフォークである Opengrep への移行を今後検討
 
 ### アップロードからスキャンまで
 
-```mermaid
-sequenceDiagram
-    actor U as 利用者
-    participant API as API
-    participant UP as upload
-    participant SC as スキャンのワーカー
-    participant D as Docker
-    participant DB as PostgreSQL
-
-    U->>API: ファイルをアップロード（最大2GB）
-    API->>UP: 検証して保存
-    UP->>UP: 拡張子と中身を確認、SHA-256 を計算
-    UP->>UP: 一時ディレクトリに展開（危ないパスやリンクは捨てる）
-    UP->>DB: uploads に記録
-    U->>API: スキャンを実行
-    API->>DB: scan_runs と scan_tasks を queued で作る
-    SC->>DB: 次の queued を取り出して running に
-    loop Semgrep、Trivy、Gitleaks、Checkov の順
-        SC->>D: --network none、読み取り専用でコンテナを作って起動
-        D-->>SC: 結果の JSON をワークスペースに書く
-        SC->>SC: ツールごとの形式を共通の形に正規化し、優先度を付ける
-        SC->>DB: findings に保存
-    end
-    SC->>DB: succeeded / partial / failed で終了
-    U->>API: 検出結果を見る（優先度順）
-```
+![アップロードからスキャンまでの流れ: 利用者がファイルをアップロードすると、upload が検証して展開し、uploads に記録する。スキャンを実行すると、API が scan_runs と scan_tasks を queued で作り、スキャンのワーカーが取り出して、Semgrep、Trivy、Gitleaks、Checkov の順にコンテナを起動し、結果を正規化して findings に保存する](images/architecture-scan-sequence.svg)
 
 スキャン1回の状態は `queued` → `running` → `succeeded`（全ツール成功）、`partial`（一部失敗）、`failed`（全滅、または中断）と進む。アプリを再起動したときに `running` のまま残っていたスキャンは、`failed`（理由: 中断）にする。
 
@@ -262,26 +197,7 @@ AI の出力は JSON スキーマで形を固定し、形が合わないもの�
 
 外部 API は `internal/ai/external.go` の経路（プレビュー → 本人の確認 → ワーカーの送信）からだけ呼ぶ。
 
-```mermaid
-sequenceDiagram
-    actor U as 利用者（メンバー以上）
-    participant API as API
-    participant X as ai（external.go）
-    participant FS as ワークスペース
-    participant P as OpenAI / Anthropic
-
-    U->>API: 外部 AI に送る（検出結果1件）
-    API->>X: プレビューを作る
-    X->>X: 有効か、区分と送信レベル、上限を確かめ、<br/>送信レベルの範囲でシークレットを伏せた内容を組み立てる
-    X->>FS: 送る内容を ai-transmissions/ に保存（DB には SHA-256 だけ）
-    X-->>U: プレビュー（15分で失効）
-    U->>API: 確認（本人、画面のセッションだけ）
-    API->>X: 上限を確かめ直して送信待ちに
-    X->>X: 送る直前に、設定、上限、スキャンの実行中でないかを確かめ直し、<br/>保存した内容の SHA-256 を確かめる
-    X->>P: 保存した内容をそのまま送る（リダイレクトに進まない）
-    P-->>X: JSON スキーマで縛った応答
-    X->>X: ローカル LLM と同じ検証をして ai_analyses に提案として保存
-```
+![外部 AI への送信の流れ: 利用者が送信を頼むと、ai（external.go）が設定と上限を確かめ、シークレットを伏せた内容を組み立ててワークスペースに保存し、プレビューを返す。本人が確認すると、送る直前にもう一度確かめてから、保存した内容をそのまま OpenAI か Anthropic に送り、応答を検証して提案として保存する](images/architecture-external-ai-sequence.svg)
 
 - 外部送信の有効・無効（既定は無効）、プロバイダとモデル、上限は settings に、API キーは `credential.Store`（参照キー `ai-api-key:{provider}`。①は OS の資格情報ストア、②は `credentials` に暗号化して置く）に置く。変えられるのは管理者だけ
 - プロジェクトごとの機密区分（C0〜C3）と送信レベル（none、metadata、snippet、full）は `projects` に持ち、既定は C3・none。区分ごとの上限は `store.LevelAllowed` が決める
@@ -326,7 +242,7 @@ sequenceDiagram
 | `#/` | プロジェクト一覧（目標日までの残り日数、はじめての監査のチェックリスト） | `ProjectList.tsx`、`Onboarding.tsx` |
 | `#/projects/{id}` | プロジェクト詳細（目標日、アップロードと取り込み用のコマンド、システム構成図、文書、外部 AI への送信の区分と送信ログ、スキャンの実行と履歴） | `ProjectDetail.tsx`、`UploadCommands.tsx`、`Diagram.tsx`、`Documents.tsx`、`AIPolicy.tsx` |
 | `#/scans/{id}` | 検出結果（複数選択の絞り込み、詳細、AI の提案、対応状況、前回との差分、レポートと SBOM の出力） | `Findings.tsx`、`AIAnalysis.tsx`、`ExternalAI.tsx`、`Judgement.tsx`、`Tracking.tsx` |
-| `#/settings` | 設定（自分のパスワード、多要素認証、API トークン。管理者には、利用者の管理、EPSS の閾値、ローカル AI の接続先とモデル、外部 AI への送信と上限、プロンプトの編集） | `Settings.tsx`、`Account.tsx`、`Users.tsx`、`Totp.tsx`、`AIPolicy.tsx` |
+| `#/settings` | 設定（自分のパスワード、多要素認証、API トークン。管理者には、利用者の管理、EPSS の閾値、ローカル AI の接続先とモデル、外部 AI への送信と上限、プロンプトの編集、監査ログ） | `Settings.tsx`、`Account.tsx`、`Users.tsx`、`Totp.tsx`、`AIPolicy.tsx`、`AuditLog.tsx` |
 | `#/help` | 使い方（作業別のガイドとよくある質問。画面用に書き下ろし、細かい仕様は `docs/usage.md` に任せる。ツアーとチェックリストを戻すボタン） | `Help.tsx` |
 | なし | ログイン、最初のアカウントの作成、仮のパスワードからの変更（ログインしていないとき） | `App.tsx`、`Auth.tsx` |
 
@@ -349,6 +265,7 @@ API は `/api/` の下にある REST と JSON で、ルーティングは `backe
 | 設定・プロンプト | `GET`・`PUT /api/settings/priority`（EPSS の閾値）、`GET /api/settings/ai`、`PUT /api/settings/ai`、`GET /api/settings/ai/models`、`GET /api/prompts/{name}`、`POST /api/prompts/{name}` |
 | ログイン | `GET /api/auth/status`（最初のアカウントが要るか）、`POST /api/auth/setup`（1回限りのコードで最初のアカウントを作る）、`POST /api/auth/login`、`POST /api/auth/logout`。この3つ目までは、ログインしていなくても呼べる |
 | 利用者の管理（管理者だけ） | `GET /api/users`、`POST /api/users`（仮のパスワードを返す）、`PUT /api/users/{userId}`（ロールと停止）、`POST /api/users/{userId}/password`（パスワードの再設定。仮のパスワードを返す）、`DELETE /api/users/{userId}` |
+| 監査ログ（管理者だけ） | `GET /api/audit-logs`（新しい順。`from`・`to`（RFC 3339 の時刻。`from` 以上、`to` 未満）、`action`（操作の名前か、`auth.` のような先頭）、`userId` で絞る。ログインしている組織のものと、組織の決まらないものを返す。画面のセッションだけで、API トークンからは読めない。見たことは監査ログに残さない） |
 | 多要素認証 | `POST /api/me/totp`（登録を始める。QR コードとキーを返す）、`POST /api/me/totp/confirm`（コードを確かめて有効にする。復旧コードを返す）、`POST /api/me/totp/disable`、`DELETE /api/users/{userId}/totp`（管理者による解除） |
 | 自分のアカウント | `GET /api/me`、`PUT /api/me/password`、`GET /api/me/tokens`、`POST /api/me/tokens`（API トークンの発行。値を返すのはこのときだけ）、`DELETE /api/me/tokens/{tokenId}` |
 
@@ -373,7 +290,7 @@ DB は PostgreSQL だけ（以前は SQLite にも対応していた）。接続
 | `finding_events` | `finding_tracks` の変更履歴（何を何から何に、いつ、理由、利用者か自動か）。追記だけ |
 | `diagrams` | システム構成図（Mermaid のテキスト、入手元、推定かどうか、元の画像があるか、読み取りに使ったモデル）。プロジェクトごとに1つ。認証情報らしい値は、どの入手元でも保存の前に `diagram.Mask` で `MASKED` に伏せる（図の構文は壊さない）。作る図のラベルと、候補の一覧の応答も伏せる |
 | `documents` | 登録した文書（元のファイル名、形式、伏せたあとの本文、伏せた箇所があるか、AI 解析に使うか、サイズ、SHA-256）。プロジェクトごとに複数 |
-| `audit_logs` | 操作の記録。誰の操作か（利用者の番号）も残す。プロジェクトを消しても「消した」事実は残す |
+| `audit_logs` | 操作の記録。誰の操作か（利用者の番号）と組織も残す。組織は書き込むときに、操作した人の組織、無ければ対象のプロジェクトなどの組織にする（あとで利用者やプロジェクトを消しても、どの組織の記録か分かるように）。どちらでも決まらない記録は組織を持たない。プロジェクトを消しても「消した」事実は残す |
 | `organizations` | 組織。①②は既定の1つだけ。プロジェクトと利用者は組織に属する（`projects.organization_id`、`users.organization_id`）。利用者は1つの組織にだけ属し、利用者を追加すると、追加した管理者の組織に入る。組織を作る API と画面は無い |
 | `users` | 利用者。ログインの ID（メールアドレス。列の名前は `username`）、パスワードの Argon2id のハッシュ、ロール、停止、パスワードの変更を求める印。多要素認証の、暗号化したキー、有効かどうか、最後に受け付けたコードの時間の区切り |
 | `totp_recovery_codes` | 多要素認証の復旧コード。値の SHA-256 と、使った時刻 |
@@ -386,7 +303,7 @@ DB は PostgreSQL だけ（以前は SQLite にも対応していた）。接続
 | `ai_transmissions` | 外部 AI への送信ログ。プロバイダ、モデル、区分と送信レベル、状態、送る内容の SHA-256 と大きさ、トークン数。送る内容そのものはワークスペースに置く |
 | `credentials` | ②で、サーバーの鍵で暗号化した秘密情報（外部 AI の API キー）。①は使わない。前の版の Git のトークンは、起動時に消す |
 
-シークレットの生の値はどのテーブルにも入れない。文書の本文は、AI 入力と同じ規則（`internal/ai/mask.go`）でシークレットらしい値を伏せてから保存する。規則は、決まった形式（主なサービスのキーとトークン、秘密鍵、URL の認証情報、Authorization ヘッダーの Bearer と Basic の値）と、キー名への代入だけで、エントロピーでは判定しない。規則に合わない形の値は伏せられないので、登録する前に利用者も確かめる。外部 AI に送る前のプレビューにも、このことを書いてある。
+シークレットの生の値はどのテーブルにも入れない。文書の本文は、AI 入力と同じ規則（`internal/ai/mask.go`）でシークレットらしい値を伏せてから保存する。規則は、決まった形式（主なサービスのキーとトークン、秘密鍵、URL の認証情報、Authorization ヘッダーの値）と、キー名への代入（`=` や `:`、`=>`、XML の要素。引用符で囲んだ値は閉じる引用符まで）だけで、エントロピーでは判定しない。規則に合わない形の値は伏せられないので、登録する前に利用者も確かめる。外部 AI に送る前のプレビューにも、このことを書いてある。
 
 ### データ保存先のファイル
 
@@ -411,7 +328,7 @@ DB は PostgreSQL だけ（以前は SQLite にも対応していた）。接続
 
 プロジェクトは自動では消さない。スキャンは、プロジェクトごとに新しい 20 件まで残す。スキャンが終わると、`scan.Scanner.prune` が、それより古いスキャンの行（検出結果と、それに付く AI の解析と判定は CASCADE で一緒に消える）と `runs/<runID>/` を消し、監査ログ（`scan.prune`）に件数とスキャンの番号だけを残す。対応状況（`finding_tracks`）と外部 AI への送信ログは残す。プロジェクトを消すと、`projects/<id>/` の中身と DB の関連レコードをすべて消す。アップロードを1件消すと、そのアップロードの元のファイルと `source/u<uploadID>/` を消す。過去のスキャンの検出結果と生出力は残す。アプリ自体はデータを暗号化しないので、OS のディスク暗号化を前提にしている（[初期セットアップガイド](setup-guide.md)）。
 
-設定ファイルは OS のユーザー設定ディレクトリの `vulnora/config.json` で、データ保存先、ポート、docker のコマンドのパス、DB の接続先のファイル、②の `mode`・`publicURL`・`secretKeyFile` など、起動に必要なものだけを置く（`internal/config`）。
+設定ファイルは OS のユーザー設定ディレクトリの `vulnora/config.json` で、データ保存先、ポート、docker のコマンドのパス、DB の接続先のファイル、②の `mode`・`publicURL`・`secretKeyFile`、ログの形式の `logFormat` など、起動に必要なものだけを置く（`internal/config`）。アプリのログは `log/slog` で標準エラー出力にだけ出す。形式は `text`（既定）か `json`（1行1つの JSON）で、ファイルへの書き出しや外部への送信はしない。
 
 ## 起動の方式
 
@@ -425,20 +342,7 @@ DB は PostgreSQL だけ（以前は SQLite にも対応していた）。接続
 
 `infra/compose.yaml` でアプリ自身もコンテナに入れる。Go と Node.js は要らない。
 
-```mermaid
-flowchart LR
-    B["ブラウザ"] -->|"127.0.0.1:8765 だけ公開"| V
-    subgraph COMPOSE["Docker Compose"]
-        V["vulnora<br/>distroless、非root、読み取り専用"]
-        P["docker-proxy<br/>許可した API だけ通す"]
-        V -->|"内部ネットワーク dockerapi"| P
-    end
-    P -->|"docker.sock（読み取り専用でマウント）"| E["ホストの Docker Engine"]
-    E --> S["スキャン用コンテナ"]
-    VOL[("名前付きボリューム<br/>vulnora-data")]
-    V --- VOL
-    S -.->|"ボリュームの一部を<br/>volume-subpath でマウント"| VOL
-```
+![Docker Compose で動かすときの構成: ブラウザは 127.0.0.1:8765 で vulnora のコンテナにつながる。vulnora は内部ネットワークで docker-proxy につながり、docker-proxy がホストの Docker Engine にスキャン用コンテナを作らせる。vulnora は別の内部ネットワーク db で postgres につながり、postgres はポートを公開しない。vulnora のデータは名前付きボリューム vulnora-data に、DB のデータは vulnora-pgdata に置き、スキャン用コンテナには vulnora-data の一部だけをマウントする](images/architecture-compose.svg)
 
 ホストで直接動かすときとの違いは3点。
 

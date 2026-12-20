@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 783" width="960" height="783" font-family="sans-serif" font-size="12" fill="#1f2328">
+  <title>アップロードからスキャンまでの流れ</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="783" fill="#ffffff"/>
+
+  <!-- 下に敷く線 -->
+  <line x1="75" y1="64" x2="75" y2="737" stroke="#d0d7de" stroke-width="1.5"/>
+  <line x1="230" y1="64" x2="230" y2="737" stroke="#d0d7de" stroke-width="1.5"/>
+  <line x1="390" y1="64" x2="390" y2="737" stroke="#d0d7de" stroke-width="1.5"/>
+  <line x1="560" y1="64" x2="560" y2="737" stroke="#d0d7de" stroke-width="1.5"/>
+  <line x1="730" y1="64" x2="730" y2="737" stroke="#d0d7de" stroke-width="1.5"/>
+  <line x1="880" y1="64" x2="880" y2="737" stroke="#d0d7de" stroke-width="1.5"/>
+  <rect x="470" y="428" width="480" height="205" rx="6" fill="none" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="4 2"/>
+
+  <!-- 箱（灰） -->
+  <g fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5">
+    <rect x="10" y="16" width="130" height="48" rx="6"/>
+  </g>
+
+  <!-- 箱 -->
+  <g fill="#ffffff" stroke="#8c959f" stroke-width="1.5">
+    <rect x="165" y="16" width="130" height="48" rx="6"/>
+    <rect x="325" y="16" width="130" height="48" rx="6"/>
+    <rect x="495" y="16" width="130" height="48" rx="6"/>
+    <rect x="665" y="16" width="130" height="48" rx="6"/>
+  </g>
+
+  <!-- 箱（緑） -->
+  <g fill="#e8f5ec" stroke="#2e8b57" stroke-width="1.5">
+    <rect x="815" y="16" width="130" height="48" rx="6"/>
+  </g>
+
+  <!-- 矢印 -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <path d="M75,99 H228"/>
+    <path d="M230,140 H388"/>
+    <path d="M390,166 H418 V184 H392"/>
+    <path d="M390,218 H418 V236 H392"/>
+    <path d="M390,285 H878"/>
+    <path d="M75,326 H228"/>
+    <path d="M230,367 H878"/>
+    <path d="M560,408 H878"/>
+    <path d="M560,479 H728"/>
+    <path d="M560,546 H588 V564 H562"/>
+    <path d="M560,613 H878"/>
+    <path d="M560,672 H878"/>
+    <path d="M75,713 H228"/>
+  </g>
+
+  <!-- 矢印（点線） -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none" marker-end="url(#arrow)" stroke-dasharray="6 4">
+    <path d="M730,520 H562"/>
+  </g>
+
+  <!-- 箱の中の文字 -->
+  <g text-anchor="middle">
+    <text x="75" y="44.5" font-size="13" font-weight="bold">利用者</text>
+    <text x="230" y="44.5" font-size="13" font-weight="bold">API</text>
+    <text x="390" y="44.5" font-size="13" font-weight="bold">upload</text>
+    <text x="560" y="44.5" font-size="13" font-weight="bold">スキャンのワーカー</text>
+    <text x="730" y="44.5" font-size="13" font-weight="bold">Docker</text>
+    <text x="880" y="44.5" font-size="13" font-weight="bold">PostgreSQL</text>
+  </g>
+
+  <!-- 矢印の説明（白い縁取りで線と重なっても読めるようにする） -->
+  <g fill="#57606a" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">
+    <text x="480" y="446" text-anchor="start">繰り返し: Semgrep、Trivy、Gitleaks、Checkov の順</text>
+    <text x="152.5" y="90">ファイルをアップロード（最大2GB）</text>
+    <text x="310" y="131">検証して保存</text>
+    <text x="428" y="179" text-anchor="start">拡張子と中身を確認、SHA-256 を計算</text>
+    <text x="428" y="231" text-anchor="start">一時ディレクトリに展開（危ないパスやリンクは捨てる）</text>
+    <text x="635" y="276">uploads に記録</text>
+    <text x="152.5" y="317">スキャンを実行</text>
+    <text x="555" y="358">scan_runs と scan_tasks を queued で作る</text>
+    <text x="720" y="399">次の queued を取り出して running に</text>
+    <text x="645" y="470">--network none、読み取り専用でコンテナを作って起動</text>
+    <text x="645" y="511">結果の JSON をワークスペースに書く</text>
+    <text x="598" y="559" text-anchor="start">ツールごとの形式を共通の形に正規化し、</text>
+    <text x="598" y="576" text-anchor="start">優先度を付ける</text>
+    <text x="720" y="604">findings に保存</text>
+    <text x="720" y="663">succeeded / partial / failed で終了</text>
+    <text x="152.5" y="704">検出結果を見る（優先度順）</text>
+  </g>
+
+  <!-- そのほか（線、凡例） -->
+  <line x1="10" y1="761" x2="50" y2="761" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="58" y="766">呼び出し</text>
+  <line x1="130" y1="761" x2="170" y2="761" stroke="#57606a" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="178" y="766">応答</text>
+  <rect x="230" y="751" width="40" height="20" rx="4" fill="#e8f5ec" stroke="#2e8b57" stroke-width="1.5"/>
+  <text x="278" y="766">DB</text>
+</svg>

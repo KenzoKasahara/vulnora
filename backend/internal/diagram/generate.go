@@ -1,6 +1,7 @@
 package diagram
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -47,39 +48,60 @@ type Generated struct {
 // dir はプロジェクトのスキャン対象のルートで、直下にアップロードごとのディレクトリ（u<ID>）が並ぶ。
 // IaC から部品を1つも拾えなければ、依存関係のファイルから推定して作り、注意書きを付ける。
 // どちらからも拾えなければ ErrNothingFound を返す。
-func Generate(dir string) (Generated, error) {
-	t, closeTree, err := openTree(dir)
+// ctx が終わったら（要求を送った側が接続を切ったら）、たどる途中やファイルを読む前に打ち切り、ctx のエラーを返す（Issue #404、#406）。
+func Generate(ctx context.Context, dir string) (Generated, error) {
+	t, closeTree, err := openTree(ctx, dir)
 	if err != nil {
 		return Generated{}, err
 	}
 	defer closeTree()
+	// read は、ctx が終わっていればファイルを読まない。終わったことは stopped に残し、段階のあとで確かめる。
+	var stopped error
+	read := func(p string) (string, bool) {
+		if stopped == nil {
+			stopped = ctx.Err()
+		}
+		if stopped != nil {
+			return "", false
+		}
+		return t.read(p)
+	}
 
 	g := newGraph()
 	for _, p := range t.compose {
-		if body, ok := t.read(p); ok {
+		if body, ok := read(p); ok {
 			addCompose(g, parseCompose(body))
 		}
 	}
-	var objects []k8sObject
-	for _, p := range t.yaml {
-		if body, ok := t.read(p); ok && strings.Contains(body, "apiVersion:") {
-			objects = append(objects, parseK8s(body)...)
+	// Kubernetes と Terraform は、ほかのファイルの部品を参照するので、全部品を足してからつなぐ。
+	// 全ファイルの読み取り結果をためると、細工したファイルで数 GB を使いうるので、段階ごとにファイルを読み直す（Issue #360）。
+	// 足す順は、全ファイルを読んでからまとめて足していたときと同じなので、できる図も同じ。
+	for _, step := range []func(*graph, []k8sObject){addK8sWorkloads, addK8sServices, addK8sIngresses} {
+		for _, p := range t.yaml {
+			if body, ok := read(p); ok && strings.Contains(body, "apiVersion:") {
+				step(g, parseK8s(body))
+			}
 		}
 	}
-	addK8s(g, objects)
-	var resources []tfResource
-	for _, p := range t.tf {
-		if body, ok := t.read(p); ok {
-			resources = append(resources, parseTerraform(body)...)
+	for _, step := range []func(*graph, []tfResource){addTerraformResources, addTerraformRefs} {
+		for _, p := range t.tf {
+			if body, ok := read(p); ok {
+				step(g, parseTerraform(body))
+			}
 		}
 	}
-	addTerraform(g, resources)
+	if stopped != nil {
+		return Generated{}, stopped
+	}
 	if g.components() > 0 {
 		return Generated{Mermaid: g.render(IaCNote), Origin: OriginIaC}, nil
 	}
 
 	g = newGraph()
-	addSource(g, t)
+	addSource(g, t, read)
+	if stopped != nil {
+		return Generated{}, stopped
+	}
 	if g.components() > 0 {
 		return Generated{Mermaid: g.render("注意: " + InferredNote), Origin: OriginSource, Inferred: true}, nil
 	}

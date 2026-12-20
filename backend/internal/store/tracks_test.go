@@ -150,7 +150,7 @@ func TestTrackCarriesOverAcrossScans(t *testing.T) {
 	// 管理情報はプロジェクトごと。同じ識別子でも別のプロジェクトとは共有しない
 	pr2, _ := s.CreateProject(ctx, DefaultOrganizationID, ProjectInput{Name: "q"})
 	run3, _ := s.CreateScanRun(ctx, pr2.ID, nil)
-	other := mk(run3, "a", "fp-a", 4)
+	other := mk(run3, "a", "fp-a", 3)
 	other.ProjectID = pr2.ID
 	if err := s.InsertFindings(ctx, []Finding{other}); err != nil {
 		t.Fatal(err)

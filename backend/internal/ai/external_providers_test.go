@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -248,6 +249,54 @@ func TestAPIKeyEnteredAtConfirm(t *testing.T) {
 		(SELECT COUNT(*) FROM audit_logs WHERE detail LIKE '%sk-test%') +
 		(SELECT COUNT(*) FROM ai_transmissions WHERE error LIKE '%sk-test%')`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("DB にキーが残っている: %d, %v", n, err)
+	}
+}
+
+// 入力したキーは、送る前に止まったときも、メモリに残さない（Issue #366）。
+func TestAPIKeyEnteredAtConfirmDroppedWhenStopped(t *testing.T) {
+	ctx := context.Background()
+	stops := []struct {
+		name string
+		stop func(t *testing.T, a *Analyzer, aid, tid int64)
+	}{
+		{"外部送信を無効にした", func(t *testing.T, a *Analyzer, _, _ int64) {
+			if err := a.SetExternalEnabled(ctx, false); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"送る内容のファイルが書き換えられた", func(t *testing.T, a *Analyzer, _, tid int64) {
+			if err := os.WriteFile(a.WS.TransmissionPath(1, tid), []byte(`{"system":"x","user":"leak"}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"解析が待機中でなくなった", func(t *testing.T, a *Analyzer, aid, _ int64) {
+			if _, err := rawDB(t, a).ExecContext(ctx, `UPDATE ai_analyses SET status = 'failed' WHERE id = ?`, aid); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	for _, s := range stops {
+		t.Run(s.name, func(t *testing.T) {
+			a, _, p, f := newExternal(t, "C1", "snippet")
+			a.Secrets = fakeSecrets{}
+			a.NewExternal = func(_, _ string) Provider { return p }
+			pv, err := a.PreviewExternal(ctx, f.ID, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			aid, err := a.ConfirmExternal(ctx, f.ID, pv.Transmission.ID, 1, providerTestKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.stop(t, a, aid, pv.Transmission.ID)
+			a.execute(ctx, aid)
+			if len(p.calls()) != 0 {
+				t.Fatal("送った")
+			}
+			if k := a.takeOneTimeKey(pv.Transmission.ID); k != "" {
+				t.Fatal("入力したキーがメモリに残っている")
+			}
+		})
 	}
 }
 

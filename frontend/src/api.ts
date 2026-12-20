@@ -460,6 +460,29 @@ export interface User {
   createdAt: string;
 }
 
+// 監査ログの1件（管理者だけが見られる。Issue #332）。
+export interface AuditLog {
+  id: number;
+  createdAt: string;
+  action: string;
+  targetType: string;
+  /** 対象の番号。設定など、番号を持たない対象では 0。 */
+  targetId: number;
+  detail: string;
+  /** 操作した利用者の番号。利用者によらない操作では null。 */
+  userId: number | null;
+  /** 操作した利用者のメールアドレス。利用者を消したときと、userId が null のときは null。 */
+  username: string | null;
+}
+
+// 監査ログの絞り込み。from と to は ISO 8601 の時刻（from 以上、to 未満）。action は操作の名前か、その先頭（"auth."）。
+export interface AuditFilter {
+  from?: string;
+  to?: string;
+  action?: string;
+  userId?: number;
+}
+
 // 作った（またはパスワードを再設定した）利用者。仮のパスワードが返るのは、このときだけ。
 export interface UserWithPassword extends User {
   temporaryPassword: string;
@@ -636,6 +659,9 @@ export const api = {
   updateUser: (id: number, role: Me["role"], disabled: boolean) => request<User>("PUT", `/api/users/${id}`, { role, disabled }),
   resetUserPassword: (id: number) => request<UserWithPassword>("POST", `/api/users/${id}/password`),
   deleteUser: (id: number) => request<void>("DELETE", `/api/users/${id}`),
+  // 監査ログ（管理者だけ。Issue #332）。
+  listAuditLogs: (f: AuditFilter, offset: number, limit: number) =>
+    request<List<AuditLog>>("GET", `/api/audit-logs${query({ ...f, offset, limit })}`),
   downloadReport,
   downloadSBOM,
   getDiagram,

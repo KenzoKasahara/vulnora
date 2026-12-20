@@ -34,7 +34,7 @@ jobs:
   vuln:
     if: github.repository == 'KenzoKasahara/vulnora'
     # 依存ライブラリとアプリのイメージの脆弱性を検査する（要件定義書 v3「依存ライブラリ管理」「コンテナイメージ」）。
-    # 修正版がある HIGH と CRITICAL があれば失敗させる。
+    # 修正版がある HIGH と CRITICAL があれば失敗させる。依存の検査が失敗しても、イメージの検査は動かす（#433）。
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -42,6 +42,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Trivy のイメージを決める
+        id: trivy
         run: echo "TRIVY_IMAGE=$(jq -r .trivy.ref backend/internal/scan/images.json)" >> "$GITHUB_ENV"
       - name: 依存ライブラリ（go.sum、package-lock.json）を検査する
         run: |
@@ -49,10 +50,13 @@ jobs:
             fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
             --skip-dirs /src/spikes /src
       - name: アプリのイメージをビルドする
+        id: build
+        if: ${{ !cancelled() && steps.trivy.outcome == 'success' }}
         run: |
           docker build -f infra/Dockerfile -t vulnora:ci .
           docker save vulnora:ci -o "$RUNNER_TEMP/vulnora.tar"
       - name: アプリのイメージを検査する
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           docker run --rm -v "$RUNNER_TEMP/vulnora.tar:/image.tar:ro" -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
             image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \

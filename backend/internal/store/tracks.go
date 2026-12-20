@@ -299,8 +299,8 @@ func (s *Store) ExpireExceptions(ctx context.Context) (int, error) {
 		if err := insertEvent(ctx, tx, e.id, e.projectID, ev, ActorSystem, now); err != nil {
 			return 0, err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO audit_logs (action, target_type, target_id, detail, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?)`, "finding.exception_expired", "finding_track", e.id, "expiresOn="+e.on, now, now); err != nil {
+		// 利用者によらない処理なので、操作した人は付けない。組織は対象の管理情報のプロジェクトから決まる。
+		if err := addAuditLog(ctx, tx, now, "finding.exception_expired", "finding_track", e.id, "expiresOn="+e.on, sql.NullInt64{}); err != nil {
 			return 0, err
 		}
 	}

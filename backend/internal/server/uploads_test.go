@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"net/http"
@@ -139,7 +140,74 @@ func TestDeleteUpload(t *testing.T) {
 	if w := do(t, h, http.MethodDelete, "/api/projects/1/uploads/2", nil, auth...); w.Code != http.StatusNoContent {
 		t.Fatalf("delete u2: %d %s", w.Code, w.Body)
 	}
-	if w := do(t, h, http.MethodPost, "/api/projects/1/scans", nil, auth...); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "no_source") {
+	var auditsBefore int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM audit_logs WHERE action = 'scan.create'`).Scan(&auditsBefore); err != nil {
+		t.Fatal(err)
+	}
+	w = do(t, h, http.MethodPost, "/api/projects/1/scans", nil, auth...)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "no_source") {
 		t.Fatalf("scan without uploads: %d %s", w.Code, w.Body)
+	}
+	// 400 を返したら処理を止める。本文は JSON が1つだけで、スキャンの監査ログは増えない
+	dec := json.NewDecoder(w.Body)
+	var body map[string]any
+	if err := dec.Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if dec.More() {
+		t.Fatalf("本文に JSON が2つ以上ある")
+	}
+	var auditsAfter int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM audit_logs WHERE action = 'scan.create'`).Scan(&auditsAfter); err != nil {
+		t.Fatal(err)
+	}
+	if auditsAfter != auditsBefore {
+		t.Fatalf("scan.create の監査ログが増えた: %d -> %d", auditsBefore, auditsAfter)
+	}
+}
+
+// Issue #364: DB から消したあとでファイルの削除に失敗しても、プロジェクトを消した事実を監査ログに残す。
+func TestDeleteProjectAuditOnFileFailure(t *testing.T) {
+	ctx := context.Background()
+	s := newTestServer(t)
+	h := s.Handler()
+	auth := []reqOpt{withCookie(testToken), withOrigin(testOrig)}
+	for _, name := range []string{"p1", "p2"} {
+		if w := do(t, h, http.MethodPost, "/api/projects", strings.NewReader(`{"name":"`+name+`"}`), append(auth, withJSON())...); w.Code != http.StatusCreated {
+			t.Fatalf("create project: %d %s", w.Code, w.Body)
+		}
+	}
+	db := rawDB(t, s)
+	audit := func(id int64) (n int, detail string) {
+		t.Helper()
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(detail), '') FROM audit_logs WHERE action = 'project.delete' AND target_id = ?`, id).Scan(&n, &detail); err != nil {
+			t.Fatal(err)
+		}
+		return n, detail
+	}
+
+	// ファイルの削除に失敗した: 500 を返し、失敗したことを添えて監査ログを残す。
+	s.removeProjectFiles = func(int64) error { return errors.New("file in use") }
+	w := do(t, h, http.MethodDelete, "/api/projects/1", nil, auth...)
+	if w.Code != http.StatusInternalServerError || !strings.Contains(w.Body.String(), "remove_failed") {
+		t.Fatalf("delete p1: %d %s", w.Code, w.Body)
+	}
+	if strings.Contains(w.Body.String(), "file in use") {
+		t.Fatalf("内部のエラーを応答に出している: %s", w.Body)
+	}
+	if n, detail := audit(1); n != 1 || detail != "files=failed" {
+		t.Fatalf("監査ログ: %d 件, detail = %q", n, detail)
+	}
+	if w := do(t, h, http.MethodGet, "/api/projects/1", nil, auth...); w.Code != http.StatusNotFound {
+		t.Fatalf("DB から消えていない: %d", w.Code)
+	}
+
+	// 成功したとき: 監査ログは1件で、詳細は空。
+	s.removeProjectFiles = nil
+	if w := do(t, h, http.MethodDelete, "/api/projects/2", nil, auth...); w.Code != http.StatusNoContent {
+		t.Fatalf("delete p2: %d %s", w.Code, w.Body)
+	}
+	if n, detail := audit(2); n != 1 || detail != "" {
+		t.Fatalf("監査ログ: %d 件, detail = %q", n, detail)
 	}
 }

@@ -1,6 +1,7 @@
 package diagram
 
 import (
+	"context"
 	"io"
 	"io/fs"
 	"os"
@@ -34,7 +35,11 @@ type tree struct {
 
 // openTree は dir の下をたどる。dir が無ければ空の一覧を返す。
 // os.Root を使うので、dir の外を指すパスやシンボリックリンクは読めない。
-func openTree(dir string) (*tree, func(), error) {
+// ctx が終わったら（要求を送った側が接続を切ったら）、たどる途中でも打ち切り、ctx のエラーを返す（Issue #406）。
+func openTree(ctx context.Context, dir string) (*tree, func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, nil, err
@@ -42,6 +47,9 @@ func openTree(dir string) (*tree, func(), error) {
 	t := &tree{fsys: root.FS()}
 	n := 0
 	err = fs.WalkDir(t.fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err != nil {
 			// 読めない場所は飛ばす（途中で消えたファイルなど）。
 			if d != nil && d.IsDir() {

@@ -60,7 +60,8 @@ func (g *graph) add(key, label, detail, kind string) int {
 		g.dropped++
 		return -1
 	}
-	g.nodes = append(g.nodes, node{label: label, detail: detail, kind: kind})
+	// label と detail は読み取った本文の部分文字列のことがあるので、写して持つ（本文を最後まで持ち続けないように。Issue #360）。
+	g.nodes = append(g.nodes, node{label: strings.Clone(label), detail: strings.Clone(detail), kind: kind})
 	g.byKey[key] = len(g.nodes) - 1
 	return len(g.nodes) - 1
 }

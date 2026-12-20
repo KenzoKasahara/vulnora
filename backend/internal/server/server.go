@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -54,8 +55,18 @@ type Server struct {
 	PublicURL *url.URL
 	// routes は、登録した API の経路と、必要なロール。Handler が埋める。テストで、全経路のロールを確かめるために使う。
 	routes []routeInfo
-	Web    fs.FS // 画面のビルド成果物。nil なら画面を配信しない
-	Log    *slog.Logger
+	// removeProjectFiles は、プロジェクトのファイルを消す。nil なら WS.RemoveProject。テストで、削除の失敗を起こすために差し替える。
+	removeProjectFiles func(projectID int64) error
+	// candidates は、構成図の候補を探した結果（直近の1プロジェクト分。Issue #371、diagram_cache.go）。
+	candidates candidateCache
+	// generateMu は、構成図の自動生成を、プロセス全体で同時に1つにする（Issue #404）。実行中に来た要求は待たせずに断る。
+	generateMu sync.Mutex
+	// candidatesMu は、構成図の候補の探索を、プロセス全体で同時に1つにする（Issue #406）。持っている結果を返すときは取らない。
+	candidatesMu sync.Mutex
+	Web          fs.FS // 画面のビルド成果物。nil なら画面を配信しない
+	// bodyTimeout は、本文を読み終えるまでの上限。0 なら BodyReadTimeout（Issue #362）。テストで短くする。
+	bodyTimeout time.Duration
+	Log         *slog.Logger
 }
 
 // Handler はミドルウェアを含む HTTP ハンドラを返す。
@@ -91,6 +102,7 @@ func (s *Server) Handler() http.Handler {
 	s.routesAuth(api)
 	s.routesUsers(api)
 	s.routesTOTP(api)
+	s.routesAudit(api)
 	api.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusNotFound, "not_found", "見つかりません")
 	})
@@ -110,7 +122,7 @@ func (s *Server) Handler() http.Handler {
 		// Docker やロードバランサーは公開の名前以外の Host で呼ぶので、Host の検証の外に置く。「ok」以外の情報は返さない。
 		top.Handle("GET /healthz", noStore(http.HandlerFunc(s.healthz)))
 	}
-	return withRequestID(s.Log, securityHeaders(top))
+	return withRequestID(s.Log, securityHeaders(bodyReadDeadline(s.bodyReadTimeout(), top)))
 }
 
 // healthz は、DB に届けば {"status":"ok"} を返す。届かなければ 503 を返し、理由はログにだけ書く。
@@ -301,8 +313,15 @@ func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {
 	if err := s.Store.DeleteProject(r.Context(), id); s.storeError(w, r, err) {
 		return
 	}
-	if err := s.WS.RemoveProject(id); err != nil {
+	defer s.candidates.forget(id) // ファイルを消し終えたあとに、持っている結果を消す（Issue #371）
+	remove := s.WS.RemoveProject
+	if s.removeProjectFiles != nil {
+		remove = s.removeProjectFiles
+	}
+	// DB から消したら、ファイルの削除に失敗しても、消した事実を監査ログに残す（Issue #364）。
+	if err := remove(id); err != nil {
 		s.Log.Error("remove project files", "requestId", requestIDFrom(r.Context()), "projectId", id, "err", err)
+		s.audit(r, "project.delete", "project", id, "files=failed")
 		writeError(w, r, http.StatusInternalServerError, "remove_failed", "DB からは削除しましたが、ファイルの一部を削除できませんでした")
 		return
 	}
@@ -353,6 +372,8 @@ func (s *Server) createUpload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusConflict, "scan_active", "スキャンの実行中はアップロードできません")
 		return
 	}
+	// 最大 2GB を受け付けるので、本文を読む時間の上限を外す。ログインとロールの確認を通ったあとにだけ外す（Issue #362）。
+	clearBodyReadDeadline(w)
 	// multipart の区切りやヘッダーの分だけ余裕を持たせる。
 	r.Body = http.MaxBytesReader(w, r.Body, s.Ingester.MaxUploadBytes+1<<20)
 	mr, err := r.MultipartReader()
@@ -397,6 +418,7 @@ func (s *Server) createUpload(w http.ResponseWriter, r *http.Request) {
 // removeOtherUploads は keepID 以外のアップロードを削除する（Issue #42）。
 // 失敗したときはエラーを書き込んで false を返す。新しい版は取り込み済みなので、残った古い版は一覧から削除できる。
 func (s *Server) removeOtherUploads(w http.ResponseWriter, r *http.Request, projectID, keepID int64) bool {
+	defer s.candidates.forget(projectID) // ファイルを消し終えたあとに、持っている結果を消す（Issue #371）
 	// 取り込みの間にスキャンが始まっていたら、ツールが読んでいる途中のファイルを消さない。
 	if active, err := s.Store.HasActiveScan(r.Context(), projectID); err != nil {
 		s.internalError(w, r, err)
@@ -459,6 +481,7 @@ func (s *Server) deleteUpload(w http.ResponseWriter, r *http.Request) {
 	if s.storeError(w, r, err) {
 		return
 	}
+	defer s.candidates.forget(id) // ファイルを消し終えたあとに、持っている結果を消す（Issue #371）
 	if err := s.WS.RemoveUpload(id, u.ID, u.StoredName); err != nil {
 		s.Log.Error("remove upload files", "requestId", requestIDFrom(r.Context()), "projectId", id, "uploadId", u.ID, "err", err)
 		writeError(w, r, http.StatusInternalServerError, "remove_failed", "DB からは削除しましたが、ファイルの一部を削除できませんでした")
@@ -500,6 +523,7 @@ func (s *Server) createScan(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, scan.ErrNoSource):
 		writeError(w, r, http.StatusBadRequest, "no_source", err.Error())
+		return
 	case errors.Is(err, scan.ErrInvalidScope):
 		writeError(w, r, http.StatusBadRequest, "invalid_scope", err.Error())
 		return

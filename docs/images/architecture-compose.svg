@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580" font-family="sans-serif" font-size="12" fill="#1f2328">
+  <title>Docker Compose で動かすときの構成</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="580" fill="#ffffff"/>
+
+  <!-- 枠 -->
+  <rect x="310" y="30" width="640" height="260" rx="8" fill="#eaf2fb" stroke="#2f6db5" stroke-width="1.5"/>
+  <text x="322" y="52" font-size="13" font-weight="bold" fill="#2f6db5">Docker Compose</text>
+
+  <!-- 箱 -->
+  <g fill="#ffffff" stroke="#8c959f" stroke-width="1.5">
+    <rect x="20" y="85" width="130" height="60" rx="6"/>
+    <rect x="330" y="83" width="230" height="64" rx="6"/>
+    <rect x="740" y="83" width="190" height="64" rx="6"/>
+    <rect x="325" y="200" width="140" height="60" rx="6"/>
+    <rect x="740" y="340" width="190" height="56" rx="6"/>
+    <rect x="740" y="450" width="190" height="56" rx="6"/>
+  </g>
+
+  <!-- 箱（緑） -->
+  <g fill="#e8f5ec" stroke="#2e8b57" stroke-width="1.5">
+    <rect x="325" y="446" width="140" height="64" rx="6"/>
+    <rect x="480" y="446" width="140" height="64" rx="6"/>
+  </g>
+
+  <!-- 矢印 -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <path d="M150,115 H328"/>
+    <path d="M560,115 H738"/>
+    <path d="M395,147 V198"/>
+    <path d="M835,147 V338"/>
+    <path d="M835,396 V448"/>
+  </g>
+
+  <!-- 矢印（点線） -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none" marker-end="url(#arrow)" stroke-dasharray="6 4">
+    <path d="M740,478 H622"/>
+  </g>
+
+  <!-- 箱の中の文字 -->
+  <g text-anchor="middle">
+    <text x="85" y="119.5" font-size="13" font-weight="bold">ブラウザ</text>
+    <text x="445" y="111" font-size="13" font-weight="bold">vulnora</text>
+    <text x="445" y="128">distroless、非root、読み取り専用</text>
+    <text x="835" y="111" font-size="13" font-weight="bold">docker-proxy</text>
+    <text x="835" y="128">許可した API だけ通す</text>
+    <text x="395" y="226" font-size="13" font-weight="bold">postgres</text>
+    <text x="395" y="243">ポートは公開しない</text>
+    <text x="835" y="372.5" font-size="13" font-weight="bold">ホストの Docker Engine</text>
+    <text x="835" y="482.5" font-size="13" font-weight="bold">スキャン用コンテナ</text>
+    <text x="395" y="474" font-size="13" font-weight="bold">名前付きボリューム</text>
+    <text x="395" y="491">vulnora-pgdata</text>
+    <text x="550" y="474" font-size="13" font-weight="bold">名前付きボリューム</text>
+    <text x="550" y="491">vulnora-data</text>
+  </g>
+
+  <!-- 矢印の説明（白い縁取りで線と重なっても読めるようにする） -->
+  <g fill="#57606a" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">
+    <text x="232" y="107">127.0.0.1:8765 だけ公開</text>
+    <text x="650" y="107">内部ネットワーク dockerapi</text>
+    <text x="403" y="178" text-anchor="start">内部ネットワーク db</text>
+    <text x="823" y="250" text-anchor="end">docker.sock（読み取り専用でマウント）</text>
+    <text x="681" y="430">一部だけを</text>
+    <text x="681" y="446">volume-subpath</text>
+    <text x="681" y="462">でマウント</text>
+  </g>
+
+  <!-- そのほか（線、凡例） -->
+  <path d="M550,147 V446" fill="none" stroke="#57606a" stroke-width="1.5"/>
+  <path d="M395,260 V446" fill="none" stroke="#57606a" stroke-width="1.5"/>
+  <line x1="10" y1="554" x2="50" y2="554" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="58" y="559">通信</text>
+  <line x1="110" y1="554" x2="150" y2="554" stroke="#57606a" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="158" y="559">スキャン用コンテナからのマウント</text>
+  <line x1="360" y1="554" x2="400" y2="554" stroke="#57606a" stroke-width="1.5"/>
+  <text x="408" y="559">データを置く場所</text>
+</svg>

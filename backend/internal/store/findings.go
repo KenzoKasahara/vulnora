@@ -169,8 +169,32 @@ func newFindingArgs(prevRunID int64) []any {
 	return []any{prevRunID, StatusSucceeded, prevRunID, prevRunID}
 }
 
+// checkRunProjects は、検出結果の ProjectID が、それぞれのスキャンの行のプロジェクトと同じかを確かめる（Issue #321）。
+// findings.project_id はスキャンからたどれる値の写しで、DB では食い違いを止めていない（0023 のコメント）。
+func checkRunProjects(ctx context.Context, tx *sql.Tx, fs []Finding) error {
+	runProject := map[int64]int64{}
+	for _, f := range fs {
+		want, ok := runProject[f.ScanRunID]
+		if !ok {
+			err := tx.QueryRowContext(ctx, `SELECT project_id FROM scan_runs WHERE id = ?`, f.ScanRunID).Scan(&want)
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrNotFound
+			}
+			if err != nil {
+				return err
+			}
+			runProject[f.ScanRunID] = want
+		}
+		if f.ProjectID != want {
+			return ErrProjectMismatch
+		}
+	}
+	return nil
+}
+
 // InsertFindings は検出結果をまとめて保存する。fingerprint のある検出結果には、管理情報が無ければ未対応で作る。
 // 既にあれば（前回までのスキャンで同じ検出があれば）そのまま使い、ステータスなどを引き継ぐ。
+// ProjectID がスキャンのプロジェクトと違えば ErrProjectMismatch、スキャンが無ければ ErrNotFound で、何も保存しない（Issue #321）。
 func (s *Store) InsertFindings(ctx context.Context, fs []Finding) error {
 	if len(fs) == 0 {
 		return nil
@@ -180,6 +204,9 @@ func (s *Store) InsertFindings(ctx context.Context, fs []Finding) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := checkRunProjects(ctx, tx, fs); err != nil {
+		return err
+	}
 	stmt, err := tx.PrepareContext(ctx, `INSERT INTO findings
 		(scan_run_id, project_id, tool, category, rule_id, title, message, severity, priority, file_path, start_line, end_line,
 		 package_name, installed_version, fixed_version, cve_id, reference_url, fingerprint, epss, kev, priority_boost, created_at, updated_at)

@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 676" width="960" height="676" font-family="sans-serif" font-size="12" fill="#1f2328">
+  <title>vulnora の全体の構成（①ローカル）</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="676" fill="#ffffff"/>
+
+  <!-- 枠 -->
+  <rect x="10" y="20" width="940" height="490" rx="8" fill="#f4f8fd" stroke="#2f6db5" stroke-width="3"/>
+  <text x="22" y="42" font-size="13" font-weight="bold" fill="#2f6db5">利用者の PC</text>
+  <rect x="10" y="530" width="940" height="90" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="22" y="552" font-size="13" font-weight="bold" fill="#c0392b">PC の外</text>
+  <rect x="330" y="56" width="260" height="372" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+  <text x="342" y="78" font-size="13" font-weight="bold" fill="#57606a">vulnora（Go の単一バイナリ）</text>
+  <rect x="730" y="270" width="210" height="120" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+  <text x="742" y="292" font-size="13" font-weight="bold" fill="#57606a">Docker</text>
+
+  <!-- 箱 -->
+  <g fill="#ffffff" stroke="#8c959f" stroke-width="1.5">
+    <rect x="30" y="176" width="180" height="64" rx="6"/>
+    <rect x="350" y="96" width="220" height="64" rx="6"/>
+    <rect x="350" y="176" width="220" height="64" rx="6"/>
+    <rect x="350" y="268" width="220" height="64" rx="6"/>
+    <rect x="350" y="348" width="220" height="64" rx="6"/>
+    <rect x="730" y="96" width="210" height="100" rx="6"/>
+    <rect x="730" y="420" width="210" height="64" rx="6"/>
+  </g>
+
+  <!-- 箱（緑） -->
+  <g fill="#e8f5ec" stroke="#2e8b57" stroke-width="1.5">
+    <rect x="30" y="300" width="180" height="64" rx="6"/>
+  </g>
+
+  <!-- 箱（灰） -->
+  <g fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5">
+    <rect x="742" y="307" width="88" height="30" rx="6"/>
+    <rect x="840" y="307" width="88" height="30" rx="6"/>
+    <rect x="742" y="347" width="88" height="30" rx="6"/>
+    <rect x="840" y="347" width="88" height="30" rx="6"/>
+  </g>
+
+  <!-- 箱（赤）・点線 -->
+  <g fill="#fdecea" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="6 4">
+    <rect x="350" y="548" width="220" height="56" rx="6"/>
+  </g>
+
+  <!-- 矢印 -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <path d="M210,208 H348"/>
+    <path d="M120,176 V128 H348"/>
+    <path d="M350,224 H280 V332 H212"/>
+    <path d="M350,300 H280 V332 H212"/>
+    <path d="M350,380 H280 V332 H212"/>
+    <path d="M570,196 H660 V146 H728"/>
+    <path d="M570,300 H728"/>
+    <path d="M760,270 V198"/>
+    <path d="M570,380 H640 V452 H728"/>
+  </g>
+
+  <!-- 矢印（点線） -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none" marker-end="url(#arrow)" stroke-dasharray="6 4">
+    <path d="M460,412 V546"/>
+  </g>
+
+  <!-- 箱の中の文字 -->
+  <g text-anchor="middle">
+    <text x="120" y="204" font-size="13" font-weight="bold">ブラウザ</text>
+    <text x="120" y="221">http://127.0.0.1:8765</text>
+    <text x="120" y="328" font-size="13" font-weight="bold">PostgreSQL</text>
+    <text x="120" y="345">Docker Compose に同梱</text>
+    <text x="460" y="124" font-size="13" font-weight="bold">画面</text>
+    <text x="460" y="141">React（embed で埋め込み）</text>
+    <text x="460" y="204" font-size="13" font-weight="bold">API</text>
+    <text x="460" y="221">net/http + 認証ミドルウェア</text>
+    <text x="460" y="296" font-size="13" font-weight="bold">スキャンのワーカー</text>
+    <text x="460" y="313">同時実行1</text>
+    <text x="460" y="376" font-size="13" font-weight="bold">AI 解析のワーカー</text>
+    <text x="460" y="393">同時実行1</text>
+    <text x="835" y="125" font-size="13" font-weight="bold">データ保存先 ~/.vulnora/</text>
+    <text x="835" y="142">ワークスペース</text>
+    <text x="835" y="159">アップロード、展開済み</text>
+    <text x="835" y="176">ソース、生出力</text>
+    <text x="786" y="326.5">Semgrep</text>
+    <text x="884" y="326.5">Trivy</text>
+    <text x="786" y="366.5">Checkov</text>
+    <text x="884" y="366.5">Gitleaks</text>
+    <text x="835" y="448" font-size="13" font-weight="bold">ローカル LLM</text>
+    <text x="835" y="465">Ollama など（OpenAI 互換 API）</text>
+    <text x="460" y="572" font-size="13" font-weight="bold">外部 AI</text>
+    <text x="460" y="589">OpenAI、Anthropic</text>
+  </g>
+
+  <!-- 矢印の説明（白い縁取りで線と重なっても読めるようにする） -->
+  <g fill="#57606a" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke">
+    <text x="279" y="200">Cookie のセッション</text>
+    <text x="660" y="292">docker create / start</text>
+    <text x="772" y="228" text-anchor="start">読み取り専用でソースを読む</text>
+    <text x="772" y="245" text-anchor="start">結果を JSON で書く</text>
+    <text x="685" y="444">127.0.0.1 だけ</text>
+    <text x="472" y="464" text-anchor="start">管理者が有効にし、</text>
+    <text x="472" y="481" text-anchor="start">利用者が確認したものだけ</text>
+  </g>
+
+  <!-- そのほか（線、凡例） -->
+  <rect x="10" y="640" width="40" height="20" rx="4" fill="#eaf2fb" stroke="#2f6db5" stroke-width="3"/>
+  <text x="58" y="655">利用者の PC（コードを外に出さない範囲）</text>
+  <rect x="340" y="640" width="40" height="20" rx="4" fill="#fdecea" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <text x="388" y="655">PC の外</text>
+  <line x1="470" y1="650" x2="510" y2="650" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="518" y="655">通信、読み書き</text>
+  <line x1="640" y1="650" x2="680" y2="650" stroke="#57606a" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="688" y="655">既定では無効の通信</text>
+</svg>

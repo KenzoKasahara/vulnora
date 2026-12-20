@@ -50,6 +50,11 @@ func (w *statusWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
+// Unwrap は、http.ResponseController が元の ResponseWriter に届くようにする（読み込みの上限を変えるため。Issue #362）。
+func (w *statusWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
 // securityHeaders は全レスポンスに付けるヘッダー。
 // CSP でインラインスクリプトと外部オリジンの読み込みを禁止する（要件定義書 v3「CORS・CSRF対策」）。CORS のヘッダーは付けない。
 func securityHeaders(next http.Handler) http.Handler {
