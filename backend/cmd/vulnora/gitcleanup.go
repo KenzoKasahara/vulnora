@@ -27,7 +27,8 @@ const (
 // ②の credentials は一覧を取れるので、settings から参照されていない git-token: の行も消す。
 // ログにはホスト名を出さない（顧客を示しうるため）。
 func removeLegacyGitTokens(ctx context.Context, st *store.Store, creds credential.Store, log *slog.Logger) error {
-	// ①では credentials を使わないので、行は無い。
+	// ①のホストでは credentials を使わないので、行は無い。①のコンテナ（credentialStore=sealed。Issue #445）は、
+	// 前の版では資格情報ストアが無くトークンを保存できなかったので、settings の記録だけを消すことになる。
 	n, err := st.DeleteLegacyGitCredentials(ctx)
 	if err != nil {
 		return err

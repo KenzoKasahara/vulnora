@@ -88,6 +88,8 @@ Helm と Kustomize は、外部のコマンドを動かすため対象外であ�
 - システム構成図（Mermaid）を、Docker Compose、Kubernetes、Terraform か、構成図の画像から作る
 - 構成図を踏まえた優先度を、ローカルの AI が提案する（提案だけで、優先度は自動では変えない）
 
+AI の機能（検出結果の解析、構成図を踏まえた優先度の提案、構成図の画像の読み取り）は任意で、使わなくてもスキャンと優先度の表示は動く。使うときは、Ollama などのローカル LLM を別に用意する（[AI 解析（ローカル LLM）](docs/usage.md#ai-解析ローカル-llm)）。外部の AI（OpenAI、Anthropic）に検出結果を送る機能もあるが、既定で無効で、管理者が有効にし、送るたびに内容を確かめたときだけ送る（[外部 AI に送る](docs/usage.md#外部-ai-に送るopenaianthropic)）。
+
 詳しくは [docs/usage.md](docs/usage.md) を見てください。
 
 ## ドキュメント

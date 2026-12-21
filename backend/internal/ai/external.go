@@ -70,13 +70,18 @@ type ExternalSettings struct {
 	// APIKeySaved は、いまのプロバイダの API キーが保存されていれば true（Issue #101）。
 	// 保存されていなければ、送るときに入力する（資格情報ストアが使えない環境など）。
 	APIKeySaved bool `json:"apiKeySaved"`
+	// APIKeyStore は API キーの保存先（Issue #445）。keyring（OS の資格情報ストア）、sealed（鍵で暗号化して DB）、none（保存先が無い）。
+	APIKeyStore string `json:"apiKeyStore"`
 	// Limits は呼び出しの上限ときょうの使用量（Issue #7）。
 	Limits ExternalLimits `json:"limits"`
 }
 
 // ExternalSettings は外部送信の設定を返す。
 func (a *Analyzer) ExternalSettings(ctx context.Context) (ExternalSettings, error) {
-	s := ExternalSettings{Providers: ExternalProviders}
+	s := ExternalSettings{Providers: ExternalProviders, APIKeyStore: a.SecretsKind}
+	if s.APIKeyStore == "" {
+		s.APIKeyStore = "none"
+	}
 	enabled, err := a.externalEnabled(ctx)
 	if err != nil {
 		return s, err

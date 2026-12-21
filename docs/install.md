@@ -44,6 +44,57 @@ docker compose -f infra/compose.yaml exec vulnora vulnora setup-url
 | Docker API | `docker-proxy`（tecnativa/docker-socket-proxy）経由で、コンテナの作成・起動・削除などとイメージ取得だけを通す。アプリのコンテナには Docker ソケットをマウントしない。それでもコンテナを作れる権限は、ホストに対して強い権限である |
 | 設定を変えるとき | 公開先（`127.0.0.1:`）、PostgreSQL にポートを足さないこと、内部ネットワーク、コンテナの守りの設定は、安全のための前提。変えたときに起きることは[セルフホストの「Docker で動かすときの危険と注意」](selfhost.md#docker-で動かすときの危険と注意)にある |
 | 全データ削除 | `docker compose -f infra/compose.yaml down` の後に `docker volume rm vulnora-data vulnora-pgdata` |
+| 秘密情報の置き場所 | 外部 AI の API キーと多要素認証のキーは、`vulnora-data` の `secret-key` で暗号化して DB に置く（コンテナの中には OS の資格情報ストアが無いため。`infra/config.container.json` の `"credentialStore": "sealed"`） |
+
+### secret-key をバックアップする
+
+DB（`vulnora-pgdata`）を戻すときは、同じ時点の `secret-key` も要る。DB だけを戻して `secret-key` が無いと、保存した API キーと多要素認証のキーを読めない。[初期セットアップガイドの Docker の手順](setup-guide.md#docker-compose-で動かしている場合)で `vulnora-data` ごとバックアップしていれば、`secret-key` も入っている。DB だけをバックアップしているときは、`secret-key` も取り出す。
+
+このあとのコマンドは、macOS と Linux のターミナルか、Windows の Git Bash か WSL で実行する。Windows PowerShell では、`>` で書き出したファイルの文字コードが変わって鍵として読めなくなり、`<` も使えない。コンテナの中のパスを `sh -c '...'` の中に書いているのは、Git Bash が `/` で始まる引数を Windows のパスに書き換えるのを避けるため。
+
+```sh
+# 本人だけが読める権限で書き出す
+(umask 077; docker run --rm --network none -v vulnora-data:/data:ro \
+  docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 \
+  sh -c 'cat /data/secret-key' > secret-key)
+```
+
+`umask 077` で本人だけが読める権限になるのは macOS と Linux だけ。Windows では、ほかの人が読めないフォルダー（自分のユーザーのフォルダーなど）で実行する。`secret-key` は、DB のバックアップとは別の、暗号化した場所に移して保管する。移したら、作業したフォルダーに残ったファイルは消す。同じ場所に置くと、バックアップが漏れたときに、暗号化した秘密情報も読まれる。
+
+起動したときに、DB の暗号化した値を `secret-key` で読めるかを確かめ、読めない値があれば起動を止める。そのときは、バックアップの `secret-key` を戻してから起動し直す。所有者はアプリのユーザー（65532）に合わせる。
+
+```sh
+docker compose -f infra/compose.yaml stop vulnora
+docker run --rm -i --network none -v vulnora-data:/data \
+  docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 \
+  sh -c 'cat > /data/secret-key && chown 65532:65532 /data/secret-key && chmod 600 /data/secret-key' < secret-key
+docker compose -f infra/compose.yaml start vulnora
+```
+
+### 鍵を戻せないとき
+
+`secret-key` のバックアップが無いときは、読めなくなった値を消してから起動する。消したものは、あとで入れ直す。
+
+1. アプリを止め、多要素認証を有効にしている利用者（登録の途中の利用者も含む）ごとに、多要素認証を解除する（仮のパスワードも表示される）
+
+   ```sh
+   docker compose -f infra/compose.yaml stop vulnora
+   docker compose -f infra/compose.yaml run --rm vulnora reset-password -user <メールアドレス> -reset-totp
+   ```
+
+2. 保存した外部 AI の API キーを消す
+
+   ```sh
+   docker compose -f infra/compose.yaml exec -T postgres psql -U vulnora -d vulnora -c "DELETE FROM credentials WHERE ref LIKE 'ai-api-key:%'"
+   ```
+
+3. 起動する。管理者が設定の画面で API キーを入れ直し、利用者は仮のパスワードでログインして、パスワードと多要素認証を登録し直す
+
+   ```sh
+   docker compose -f infra/compose.yaml start vulnora
+   ```
+
+   `secret-key` が無くなっていれば、起動したときに新しく作られる。
 
 ### 配布イメージ（ghcr.io）で起動する
 

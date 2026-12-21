@@ -240,7 +240,7 @@ type putAPIKeyReq struct {
 	APIKey   string `json:"apiKey"`
 }
 
-// putExternalAPIKey は、外部 AI の API キーを資格情報ストアに保存する（Issue #101）。値は返さず、ログにも監査ログにも残さない。
+// putExternalAPIKey は、外部 AI の API キーを保存する（Issue #101。保存先は OS の資格情報ストアか、鍵で暗号化して DB。#445）。値は返さず、ログにも監査ログにも残さない。
 func (s *Server) putExternalAPIKey(w http.ResponseWriter, r *http.Request) {
 	var req putAPIKeyReq
 	if !decodeJSON(w, r, &req) {
@@ -260,7 +260,7 @@ func (s *Server) putExternalAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.Credentials.Set(ai.APIKeyRef(req.Provider), req.APIKey); err != nil {
 		s.Log.Error("save credential", "requestId", requestIDFrom(r.Context()), "err", err)
-		writeError(w, r, http.StatusServiceUnavailable, "credential_unavailable", "OS の資格情報ストアに API キーを保存できませんでした。送るときに API キーを入力してください")
+		writeError(w, r, http.StatusServiceUnavailable, "credential_unavailable", "API キーを保存できませんでした。送るときに API キーを入力してください")
 		return
 	}
 	s.audit(r, "credential.save", "settings", 0, "kind=ai_api_key provider="+req.Provider)
@@ -280,7 +280,7 @@ func (s *Server) deleteExternalAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.Credentials.Delete(ai.APIKeyRef(provider)); err != nil && !errors.Is(err, credential.ErrNotFound) {
 		s.Log.Error("delete credential", "requestId", requestIDFrom(r.Context()), "err", err)
-		writeError(w, r, http.StatusServiceUnavailable, "credential_unavailable", "OS の資格情報ストアから API キーを消せませんでした")
+		writeError(w, r, http.StatusServiceUnavailable, "credential_unavailable", "API キーを消せませんでした")
 		return
 	}
 	s.audit(r, "credential.delete", "settings", 0, "kind=ai_api_key provider="+provider)

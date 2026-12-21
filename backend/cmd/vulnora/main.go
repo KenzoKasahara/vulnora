@@ -45,6 +45,7 @@ import (
 	"github.com/KenzoKasahara/vulnora/backend/internal/auth"
 	"github.com/KenzoKasahara/vulnora/backend/internal/cli"
 	"github.com/KenzoKasahara/vulnora/backend/internal/config"
+	"github.com/KenzoKasahara/vulnora/backend/internal/credential"
 	"github.com/KenzoKasahara/vulnora/backend/internal/scan"
 	"github.com/KenzoKasahara/vulnora/backend/internal/server"
 	"github.com/KenzoKasahara/vulnora/backend/internal/store"
@@ -379,11 +380,27 @@ func inContainer() bool {
 	return err == nil
 }
 
-func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-	// ①で 0.0.0.0 で待ち受けてよいのはコンテナの中だけ。ホストで動かすときは 127.0.0.1 に限る（要件定義書 v4「ホスティング先」）。
-	// ②（mode=selfhost）は、設定の listenAddr で待ち受ける。受け付ける Host は公開の URL だけ（Issue #88）。
-	if !cfg.SelfHost() && cfg.ListenAddr == config.ListenContainer && !inContainer() {
+// checkContainerOnly は、①でコンテナの中でだけ使える設定を、コンテナの外で使っていないかを確かめる。
+//   - 0.0.0.0 での待ち受け。ホストで動かすときは 127.0.0.1 に限る（要件定義書 v4「ホスティング先」）
+//   - credentialStore=sealed（Issue #445）。ホストで動かす①の API キーは OS の資格情報ストアに置く（要件定義書 15章「秘密情報の置き場所」）
+//
+// ②（mode=selfhost）は、設定の listenAddr で待ち受け（受け付ける Host は公開の URL だけ。Issue #88）、常に暗号化して DB に置く。
+func checkContainerOnly(cfg config.Config, inContainer bool) error {
+	if cfg.SelfHost() || inContainer {
+		return nil
+	}
+	if cfg.ListenAddr == config.ListenContainer {
 		return errors.New("listenAddr=0.0.0.0 はコンテナの中でだけ使えます。ホストで動かすときは 127.0.0.1 にしてください")
+	}
+	if cfg.CredentialStore == config.CredentialSealed {
+		return errors.New("credentialStore=sealed はコンテナの中でだけ使えます。ホストで動かすときは credentialStore を消してください（API キーは OS の資格情報ストアに置きます）")
+	}
+	return nil
+}
+
+func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	if err := checkContainerOnly(cfg, inContainer()); err != nil {
+		return err
 	}
 	ws, err := workspace.New(cfg.DataDir)
 	if err != nil {
@@ -443,7 +460,7 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	// TOTP のキー（②では外部 AI の API キーも）を暗号化して DB に置くための鍵（Issue #81、#88）。
+	// TOTP のキー（②と credentialStore=sealed では外部 AI の API キーも）を暗号化して DB に置くための鍵（Issue #81、#88、#445）。
 	secretKey, err := loadSecretKey(cfg, ws)
 	if err != nil {
 		return err
@@ -473,6 +490,7 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	// 外部 AI の API キーは、この保存先に置く（Issue #101）。
 	analyzer.Secrets = creds
+	analyzer.SecretsKind = credential.KindOf(creds)
 
 	ingester := upload.NewIngester(st, ws)
 

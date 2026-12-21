@@ -31,3 +31,22 @@ func TestKeyring(t *testing.T) {
 		t.Fatalf("使えない: %v", err)
 	}
 }
+
+func TestKindOf(t *testing.T) {
+	tests := []struct {
+		name string
+		s    Store
+		want string
+	}{
+		{"nil", nil, KindNone},
+		{"OS の資格情報ストア", Keyring{}, KindKeyring},
+		{"暗号化して DB", Sealed{}, KindSealed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := KindOf(tt.s); got != tt.want {
+				t.Fatalf("KindOf() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

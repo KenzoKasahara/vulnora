@@ -39,6 +39,7 @@ const settings: ExternalAISettings = {
   model: "claude-opus-5-5",
   providers: ["openai", "anthropic"],
   apiKeySaved: true,
+  apiKeyStore: "keyring",
   limits: { maxTokensPerRequest: 4000, maxRequestsPerDay: 20, today: { requests: 0, pending: 0, inputTokens: 0, outputTokens: 0 } },
 };
 

@@ -35,7 +35,7 @@ func printSetupURL(cfg config.Config, code string) {
 // secretKeyEnv は、②で秘密情報を暗号化する鍵を渡す環境変数。
 const secretKeyEnv = "VULNORA_SECRET_KEY" //nolint:gosec // G101: 環境変数の名前で、鍵の値ではない
 
-// loadSecretKey は、秘密情報（TOTP のキー、②では外部 AI の API キーも）を暗号化する鍵を返す。
+// loadSecretKey は、秘密情報（TOTP のキー。②と credentialStore=sealed では外部 AI の API キーも）を暗号化する鍵を返す。
 // ①はデータ保存先の鍵ファイル（無ければ作る。Issue #81）。②はサーバーの設定で渡す鍵（環境変数が優先。無ければ設定の secretKeyFile）で、
 // どちらも無ければエラーにする（要件定義書 v4 15章「秘密情報の置き場所」）。②では鍵を作らない。鍵の保管はサーバーを動かす人が行うため。
 func loadSecretKey(cfg config.Config, ws *workspace.Workspace) ([]byte, error) {
@@ -56,15 +56,23 @@ func loadSecretKey(cfg config.Config, ws *workspace.Workspace) ([]byte, error) {
 }
 
 // credentialStore は、外部 AI の API キーの保存先を返す。①は OS の資格情報ストア（Issue #73、#101）。
-// ②はサーバーの鍵で暗号化して DB に置く（Issue #88）。②では、鍵の取り違えに起動時に気づけるよう、
-// DB の暗号化した値がすべて復号できるかを確かめる（気づかないと、TOTP のログインや外部 AI への送信が、あとで失敗する）。
+// ②と、①で credentialStore=sealed のとき（コンテナで動かすとき。Issue #445）は、鍵で暗号化して DB に置く（Issue #88）。
+// そのときは、鍵の取り違えに起動時に気づけるよう、DB の暗号化した値がすべて復号できるかを確かめ、できなければ起動を止める
+// （気づかないと、TOTP のログインや外部 AI への送信が、あとで失敗する）。
 func credentialStore(ctx context.Context, cfg config.Config, ws *workspace.Workspace, st *store.Store, key []byte) (credential.Store, error) {
-	if !cfg.SelfHost() {
+	if !cfg.SealedCredentials() {
 		return credential.Keyring{}, nil
 	}
 	bad, err := credential.CheckKey(ctx, st, key)
 	if err != nil {
 		return nil, err
+	}
+	if bad > 0 && !cfg.SelfHost() {
+		// ①の鍵はデータ保存先の secret-key。無くなると作り直すので、古い鍵で暗号化した値が読めなくなる。
+		return nil, fmt.Errorf("DB の秘密情報 %d 件（外部 AI の API キーか TOTP のキー）を、鍵 %s で復号できません。"+
+			"鍵が作り直されたか、別の鍵に替わった可能性があります。バックアップの secret-key を %s に戻してから起動してください。"+
+			"戻せないときは、導入の文書の「鍵を戻せないとき」の手順に従ってください",
+			bad, ws.SecretKeyPath(), ws.SecretKeyPath())
 	}
 	if bad > 0 {
 		return nil, fmt.Errorf("DB の秘密情報 %d 件を、渡された鍵で復号できません。鍵が違う可能性があります。"+

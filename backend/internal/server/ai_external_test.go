@@ -216,6 +216,15 @@ func TestExternalAIProviderSettingsAPI(t *testing.T) {
 	admin := browser(withCookie(testToken), withJSON())
 	const key = "sk-test-9d41c07be2a35f86c1"
 
+	// 保存先の種類を返す（Issue #445）。設定していなければ none。
+	if w := do(t, h, http.MethodGet, "/api/settings/ai/external", nil, admin...); !strings.Contains(w.Body.String(), `"apiKeyStore":"none"`) {
+		t.Fatalf("保存先の既定: %s", w.Body)
+	}
+	s.Analyzer.SecretsKind = "sealed"
+	if w := do(t, h, http.MethodGet, "/api/settings/ai/external", nil, admin...); !strings.Contains(w.Body.String(), `"apiKeyStore":"sealed"`) {
+		t.Fatalf("保存先: %s", w.Body)
+	}
+
 	// プロバイダとモデル。
 	for _, tt := range []struct {
 		body string

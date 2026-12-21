@@ -35,6 +35,8 @@ export interface ExternalAISettings {
   // 選べるプロバイダと、いまのプロバイダの API キーを保存してあるか（Issue #101）。キーの値は返らない。
   providers: string[];
   apiKeySaved: boolean;
+  // API キーの保存先（Issue #445）。keyring は OS の資格情報ストア、sealed は鍵で暗号化して DB、none は保存先が無い。
+  apiKeyStore: "keyring" | "sealed" | "none";
   // 呼び出しの上限ときょうの使用量（Issue #7）。
   limits: ExternalAILimits;
 }

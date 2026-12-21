@@ -39,6 +39,11 @@ type Config struct {
 	DatabaseURLFile string `json:"databaseURLFile"`
 	// LegacyDatabase は、前の版の database（sqlite か postgres）。使わない。sqlite のままの設定を止めるためだけに読む。
 	LegacyDatabase string `json:"database"`
+	// CredentialStore は、外部 AI の API キーの保存先（Issue #445）。空か keyring なら OS の資格情報ストア、
+	// sealed なら秘密情報を暗号化する鍵（①はデータ保存先の secret-key）で暗号化して DB に置く。
+	// ①をコンテナで動かすとき（コンテナの中には資格情報ストアが無い）に sealed にする。コンテナの外の①では起動を止める
+	// （cmd/vulnora の checkContainerOnly）。②は常に暗号化して DB に置く。
+	CredentialStore string `json:"credentialStore"`
 	// LogFormat はアプリケーションログの形式（Issue #329）。空か text ならテキスト、json なら1行1つの JSON（JSONL）。
 	// 出力先はどちらも標準エラー出力で、集めるのは動かす側に任せる。
 	LogFormat string `json:"logFormat"`
@@ -58,6 +63,17 @@ const (
 
 // SelfHost は②セルフホストで動かすかを返す。
 func (c Config) SelfHost() bool { return c.Mode == ModeSelfHost }
+
+// 外部 AI の API キーの保存先（Issue #445）。
+const (
+	CredentialKeyring = "keyring"
+	CredentialSealed  = "sealed"
+)
+
+// SealedCredentials は、API キーを暗号化して DB に置くかを返す（②と、①で credentialStore=sealed のとき）。
+func (c Config) SealedCredentials() bool {
+	return c.SelfHost() || c.CredentialStore == CredentialSealed
+}
 
 // Public は②の公開の URL を返す。①では nil。Validate を通った設定でだけ呼ぶ。
 func (c Config) Public() *url.URL {
@@ -167,6 +183,15 @@ func (c Config) Validate() error {
 		}
 	default:
 		return errors.New("mode は local か selfhost にしてください")
+	}
+	switch c.CredentialStore {
+	case "", CredentialSealed:
+	case CredentialKeyring:
+		if c.SelfHost() {
+			return errors.New("mode=selfhost では credentialStore=keyring は使えません（サーバーには OS の資格情報ストアがありません）。credentialStore を消してください")
+		}
+	default:
+		return errors.New("credentialStore は keyring か sealed にしてください")
 	}
 	// database は SQLite と PostgreSQL を選んでいた項目（#142 で PostgreSQL だけにした）。sqlite のままの設定に気づけるよう、止める。
 	if c.LegacyDatabase != "" && c.LegacyDatabase != "postgres" {

@@ -70,6 +70,8 @@ type Analyzer struct {
 	IsRemoteModel func(ctx context.Context, baseURL, model string) bool
 	// Secrets は外部 AI の API キーの保存先（Issue #101。credential.Store）。nil なら保存したキーは無い扱い。
 	Secrets SecretGetter
+	// SecretsKind は Secrets の種類（keyring、sealed。Issue #445）。設定の画面で、どこに保存するかを示すために返す。空なら none。
+	SecretsKind string
 	// NewExternal は外部 AI のプロバイダを作る（Issue #101）。nil なら OpenAI と Anthropic の実装を使う。テストで差し替える。
 	// 外部 AI は、external.go の経路（プレビュー、確認、送信）からだけ呼ぶ。
 	NewExternal func(name, apiKey string) Provider

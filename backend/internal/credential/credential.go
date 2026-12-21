@@ -28,6 +28,27 @@ type Store interface {
 	Delete(ref string) error
 }
 
+// 保存先の種類（Issue #445）。画面で、どこに保存するかを示すために返す。
+const (
+	KindKeyring = "keyring"
+	KindSealed  = "sealed"
+	KindNone    = "none"
+)
+
+// KindOf は保存先 s の種類を返す。nil なら KindNone。
+func KindOf(s Store) string {
+	switch s.(type) {
+	case nil:
+		return KindNone
+	case Sealed:
+		return KindSealed
+	case Keyring:
+		return KindKeyring
+	default:
+		return KindNone
+	}
+}
+
 // Keyring は OS の資格情報ストア。
 type Keyring struct{}
 

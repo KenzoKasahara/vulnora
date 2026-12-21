@@ -96,6 +96,7 @@ const external: ExternalAISettings = {
   model: "m",
   providers: ["openai", "anthropic"],
   apiKeySaved: false,
+  apiKeyStore: "keyring",
   limits: {
     maxTokensPerRequest: 4000,
     maxRequestsPerDay: 20,
@@ -158,5 +159,28 @@ describe("ExternalProviderForm", () => {
     expect(screen.getByText(/保存済み/)).toBeTruthy();
     expect(input.value).toBe("");
     expect(container.textContent).not.toContain("sk-test");
+  });
+
+  it("保存先に合わせて説明を変える（Issue #445）", async () => {
+    vi.spyOn(api, "getExternalAISettings").mockResolvedValue({ ...external, apiKeyStore: "sealed" });
+    render(
+      <MeContext.Provider value={me("admin")}>
+        <ExternalAISection />
+      </MeContext.Provider>,
+    );
+    expect(await screen.findByLabelText(/API キー（このサーバーの鍵で暗号化して DB に保存します/)).toBeTruthy();
+    expect(screen.getByText(/鍵も DB と一緒にバックアップしてください/)).toBeTruthy();
+    expect(screen.queryByText(/OS の資格情報ストア/)).toBeNull();
+  });
+
+  it("保存先が無ければ、入力欄を出さない", async () => {
+    vi.spyOn(api, "getExternalAISettings").mockResolvedValue({ ...external, apiKeyStore: "none" });
+    render(
+      <MeContext.Provider value={me("admin")}>
+        <ExternalAISection />
+      </MeContext.Provider>,
+    );
+    expect(await screen.findByText(/API キーの保存先がありません/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "API キーを保存" })).toBeNull();
   });
 });

@@ -292,6 +292,19 @@ export function ExternalAISection() {
 
 const providerLabel: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic" };
 
+// apiKeyStoreText は、API キーの保存先ごとの、入力欄の説明と注意書き（Issue #445）。
+const apiKeyStoreText: Record<ExternalAISettings["apiKeyStore"], { label: string; note: string } | null> = {
+  keyring: {
+    label: "API キー（OS の資格情報ストアに保存します。画面には表示しません）",
+    note: "資格情報ストアが使えない環境では保存できません。そのときは、送るたびに入力します。",
+  },
+  sealed: {
+    label: "API キー（このサーバーの鍵で暗号化して DB に保存します。画面には表示しません）",
+    note: "暗号化の鍵を失くすと、保存した API キーを読めなくなります。鍵も DB と一緒にバックアップしてください。",
+  },
+  none: null,
+};
+
 // ExternalProviderForm は、送信先のプロバイダとモデル、API キー（Issue #101）。API キーの値は画面に出さない。
 function ExternalProviderForm({ settings, onSaved }: { settings: ExternalAISettings; onSaved: (s: ExternalAISettings) => void }) {
   const [provider, setProvider] = useState(settings.provider || settings.providers[0] || "");
@@ -300,6 +313,7 @@ function ExternalProviderForm({ settings, onSaved }: { settings: ExternalAISetti
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const storeText = apiKeyStoreText[settings.apiKeyStore] ?? null;
 
   async function run(f: () => Promise<ExternalAISettings>, done: string) {
     setBusy(true);
@@ -366,7 +380,12 @@ function ExternalProviderForm({ settings, onSaved }: { settings: ExternalAISetti
           </button>
         </div>
       </form>
-      {settings.configured && (
+      {settings.configured && !storeText && (
+        <p className="small" role="status">
+          API キーの保存先がありません。送るたびに入力します。
+        </p>
+      )}
+      {settings.configured && storeText && (
         <>
           <p className="small" role="status">
             {providerLabel[settings.provider] ?? settings.provider} の API キー:{" "}
@@ -375,7 +394,7 @@ function ExternalProviderForm({ settings, onSaved }: { settings: ExternalAISetti
           <form className="settings-form" onSubmit={onSaveKey}>
             <div className="row">
               <label>
-                API キー（OS の資格情報ストアに保存します。画面には表示しません）
+                {storeText.label}
                 <input
                   type="password"
                   value={apiKey}
@@ -396,7 +415,7 @@ function ExternalProviderForm({ settings, onSaved }: { settings: ExternalAISetti
             </div>
           </form>
           <ul className="desc-list muted small">
-            <li>資格情報ストアが使えない環境（コンテナで動かしている場合など）では保存できません。そのときは、送るたびに入力します。</li>
+            <li>{storeText.note}</li>
             <li>漏れたおそれがあるときは、プロバイダ側でキーを無効にしてから、ここで削除します。</li>
           </ul>
         </>

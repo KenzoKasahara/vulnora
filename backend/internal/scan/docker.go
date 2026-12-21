@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -140,11 +141,13 @@ type Runner interface {
 }
 
 // ExecRunner は exec.CommandContext で実行する。シェルは経由しない。
+// 環境変数は、docker CLI が動くのに要るものだけを渡す（allowedEnv。Issue #446）。
 type ExecRunner struct{}
 
 // Run はコマンドを実行する。終了コードが0以外でも error は返さず、起動できなかった場合だけ返す。
 func (ExecRunner) Run(ctx context.Context, name string, args []string) (Result, error) {
 	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // G204: name は設定ファイルの dockerPath、引数はアプリが組み立てた配列で、シェルを経由しない
+	cmd.Env = allowedEnv(os.Environ(), runtime.GOOS)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &limitedWriter{buf: &stdout, max: 64 << 10}
 	cmd.Stderr = &limitedWriter{buf: &stderr, max: 64 << 10}

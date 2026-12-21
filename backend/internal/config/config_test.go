@@ -38,6 +38,12 @@ func TestLoadValidate(t *testing.T) {
 		{"前の版の database=postgres は読み流す", `{"database":"postgres"}`, true},
 		{"database=sqlite は止める（#142）", `{"database":"sqlite"}`, false},
 		{"不明な database", `{"database":"mysql"}`, false},
+		// API キーの保存先（Issue #445）
+		{"local で credentialStore=keyring", `{"credentialStore":"keyring"}`, true},
+		{"local で credentialStore=sealed（コンテナ）", `{"listenAddr":"0.0.0.0","credentialStore":"sealed"}`, true},
+		{"selfhost で credentialStore=sealed", `{"mode":"selfhost","listenAddr":"0.0.0.0","publicURL":"https://example.com","credentialStore":"sealed"}`, true},
+		{"selfhost で credentialStore=keyring は不可", `{"mode":"selfhost","listenAddr":"0.0.0.0","publicURL":"https://example.com","credentialStore":"keyring"}`, false},
+		{"不明な credentialStore", `{"credentialStore":"env"}`, false},
 		// ログの形式（Issue #329）
 		{"logFormat=text", `{"logFormat":"text"}`, true},
 		{"logFormat=json", `{"logFormat":"json"}`, true},
@@ -56,6 +62,26 @@ func TestLoadValidate(t *testing.T) {
 			}
 			if tt.name == "既定値" && c.ListenAddr != ListenLocal {
 				t.Fatalf("既定の待ち受けが 127.0.0.1 でない: %q", c.ListenAddr)
+			}
+		})
+	}
+}
+
+func TestSealedCredentials(t *testing.T) {
+	tests := []struct {
+		name string
+		c    Config
+		want bool
+	}{
+		{"①の既定", Config{}, false},
+		{"①で keyring", Config{CredentialStore: CredentialKeyring}, false},
+		{"①で sealed", Config{CredentialStore: CredentialSealed}, true},
+		{"②は常に", Config{Mode: ModeSelfHost}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.c.SealedCredentials(); got != tt.want {
+				t.Fatalf("SealedCredentials() = %v, want %v", got, tt.want)
 			}
 		})
 	}

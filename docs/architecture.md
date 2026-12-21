@@ -199,7 +199,7 @@ AI の出力は JSON スキーマで形を固定し、形が合わないもの�
 
 ![外部 AI への送信の流れ: 利用者が送信を頼むと、ai（external.go）が設定と上限を確かめ、シークレットを伏せた内容を組み立ててワークスペースに保存し、プレビューを返す。本人が確認すると、送る直前にもう一度確かめてから、保存した内容をそのまま OpenAI か Anthropic に送り、応答を検証して提案として保存する](images/architecture-external-ai-sequence.svg)
 
-- 外部送信の有効・無効（既定は無効）、プロバイダとモデル、上限は settings に、API キーは `credential.Store`（参照キー `ai-api-key:{provider}`。①は OS の資格情報ストア、②は `credentials` に暗号化して置く）に置く。変えられるのは管理者だけ
+- 外部送信の有効・無効（既定は無効）、プロバイダとモデル、上限は settings に、API キーは `credential.Store`（参照キー `ai-api-key:{provider}`。①は OS の資格情報ストア、②と、①を Docker で動かすときは `credentials` に暗号化して置く）に置く。変えられるのは管理者だけ
 - プロジェクトごとの機密区分（C0〜C3）と送信レベル（none、metadata、snippet、full）は `projects` に持ち、既定は C3・none。区分ごとの上限は `store.LevelAllowed` が決める
 - 上限（`internal/ai/limits.go`）は、1回あたりのトークン数（入力の見積もりと出力の合計。出力の上限を残りに絞る）と、1日の回数（サーバーの日付。送信待ちと失敗も数える）。プレビュー、確認、送る直前の3回確かめる
 - 送信ログは `ai_transmissions`。送る内容は DB に置かない。スキャンの保存件数（20 件）を超えて古いスキャンを消しても、送信ログは残す。プロジェクトを消すと、どちらも消える
@@ -217,7 +217,7 @@ AI の出力は JSON スキーマで形を固定し、形が合わないもの�
 | `internal/server` | API のルーティング、ハンドラ、認証や Host・Origin を確かめるミドルウェア |
 | `internal/auth` | ログインの部品。パスワードのハッシュ化（Argon2id）と決まり、失敗が続いたときの待ち時間、セッションと API トークンの値、最初のアカウント用の1回限りのコード |
 | `internal/upload` | アップロードの検証、保存、アーカイブの展開 |
-| `internal/credential` | 秘密情報（外部 AI の API キー）の保存。①は OS の資格情報ストア（Windows 資格情報マネージャー、macOS のキーチェーン、Linux の Secret Service）、②はサーバーの鍵で暗号化して DB（`sealed.go`） |
+| `internal/credential` | 秘密情報（外部 AI の API キー）の保存。①は OS の資格情報ストア（Windows 資格情報マネージャー、macOS のキーチェーン、Linux の Secret Service）、②と、①を Docker で動かすとき（設定の `credentialStore` が `sealed`）は鍵で暗号化して DB（`sealed.go`） |
 | `internal/scan` | ツールの定義、コンテナの起動、出力の正規化、優先度、SBOM の作成と再照合（SCA は「SBOM を作る → SBOM を脆弱性 DB と照合する」の2段階で、再照合は2段階目だけを動かす）、EPSS・KEV による加点（`boost.go`）、`update-db`、`update-db` で取得したデータの古さとイメージの有無（`datastatus.go`）、レポートの PDF への変換（`pdf.go`） |
 | `internal/scanscope` | スキャンの条件（パスのパターンと動かすツール）の検証、保存の形、照合。`server`、`scan`、`report` から呼び、ほかの `internal` パッケージに依存しない |
 | `internal/intel` | EPSS と KEV のデータの取得（`update-db` のときだけ）、読み込み、加点の規則 |
@@ -362,7 +362,7 @@ DB は PostgreSQL だけ（以前は SQLite にも対応していた）。接続
 | 受け付ける Host と Origin | `127.0.0.1:{port}`、`localhost:{port}` | `publicURL` のホストだけ。`publicURL` が https でなければ起動しない（TLS はリバースプロキシで終端） |
 | Cookie | `HttpOnly`、`SameSite=Strict` | それに加えて `Secure` |
 | 秘密情報の鍵 | データ保存先の `secret-key`（無ければ作る） | 環境変数 `VULNORA_SECRET_KEY` か設定の `secretKeyFile`。無ければ起動しない。起動時に、DB の暗号化した値がすべて読めるかを確かめる |
-| 外部 AI の API キー | OS の資格情報ストア | 上の鍵で暗号化して DB（`credentials`）に置く |
+| 外部 AI の API キー | OS の資格情報ストア。Docker で動かすときは、データ保存先の `secret-key` で暗号化して DB（`credentials`）に置く | 上の鍵で暗号化して DB（`credentials`）に置く |
 | ヘルスチェック | なし | `GET /healthz`（ログインなし、Host を確かめない、`ok` だけ返す） |
 | CLI の接続先 | `http://127.0.0.1:{port}` | `publicURL` |
 | 鍵の入れ替え | — | `vulnora rotate-secret-key`（サーバーを止めて実行。1つのトランザクションで暗号化し直す） |
